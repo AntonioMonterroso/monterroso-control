@@ -74,6 +74,12 @@ export default function FormCliente({ abierta, cliente, onCerrar, onGuardado, ne
           {repetido && <span className="c-error" role="alert">Ya tienes un cliente llamado «{repetido.nombre}».</span>}
         </div>
         <div className="m-campo">
+          <label htmlFor="cl-negocio">Negocio</label>
+          <select id="cl-negocio" className="m-entrada" value={v.negocio_id} onChange={cambiar('negocio_id')} title="En qué negocio aparece este cliente">
+            {negocios.filter((n) => n.activo || n.id === v.negocio_id).map((n) => <option key={n.id} value={n.id}>{n.nombre}</option>)}
+          </select>
+        </div>
+        <div className="m-campo">
           <label htmlFor="cl-rubro">Rubro</label>
           <input id="cl-rubro" className="m-entrada" value={v.rubro} maxLength={80} onChange={cambiar('rubro')} autoComplete="off" />
         </div>
@@ -89,7 +95,7 @@ export default function FormCliente({ abierta, cliente, onCerrar, onGuardado, ne
           <label htmlFor="cl-nit">NIT</label>
           <input id="cl-nit" className="m-entrada" value={v.nit} maxLength={30} onChange={cambiar('nit')} autoComplete="off" />
         </div>
-        <div className="m-campo c-ancho">
+        <div className="m-campo">
           <label htmlFor="cl-dir">Dirección</label>
           <input id="cl-dir" className="m-entrada" value={v.direccion} maxLength={300} onChange={cambiar('direccion')} autoComplete="off" />
         </div>
