@@ -6,7 +6,7 @@ import { nombreForma } from './pagosDestino'
 import type { Aplicacion } from './anticipos'
 import { hoyISO } from './fechas'
 import { useModelo } from './modelo'
-import { filasARenombrar, proyectoAWorld, proyectosDelCliente, type DatosProyecto } from './puente'
+import { filasARenombrar, negociosDeClientes, proyectoAWorld, proyectosDelCliente, type DatosProyecto } from './puente'
 import type { FormaInscripcion, ParteInscripcion, Pago } from './tipos'
 import { cleanAll, clientKey, conClienteCreado, conInfoCambiada, type ClientInfo, type WProject } from './world'
 import { planBorrarCliente, type PlanBorrar } from './clientesBorrar'
@@ -32,6 +32,15 @@ export function useEscribir() {
     claveLibre(nombre: string, actual?: string) {
       const k = clientKey(nombre)
       return !k || k === actual || !m.clientes.some((c) => c.id === k || c.aka?.includes(k))
+    },
+
+    async ponerNegocio(key: string, clave: string | null, viejo?: string) {
+      const actual = negociosDeClientes(d.ajustes.ctlClienteNegocio)
+      const nuevo = { ...actual }
+      if (viejo && viejo !== key) delete nuevo[viejo]
+      if (clave && clave !== 'dev') nuevo[key] = clave
+      else delete nuevo[key]
+      if (JSON.stringify(nuevo) !== JSON.stringify(actual)) await d.guardarAjustes({ ctlClienteNegocio: nuevo })
     },
 
     async crearCliente(info: ClientInfo, x: { direccion: string | null; notas: string | null; activo: boolean }) {

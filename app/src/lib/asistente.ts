@@ -9,7 +9,7 @@ import type { Cliente, ClaveNegocio } from './tipos'
 
 export type NegocioAsistente = 'todos' | ClaveNegocio
 export type Pantalla = 'resumen' | 'cobros' | 'pagos' | 'gastos' | 'cuentas' | 'cliente' | 'ninguna'
-export type Tarea = 'anotar' | 'preguntar' | 'revisar'
+export type Tarea = 'chat' | 'revisar'
 
 export const TOPE_USD = 25
 export const AVISO_USD = 20
@@ -52,18 +52,6 @@ export function nombrePeriodo(periodo: string): string {
 
 export function normalizar(t: string): string {
   return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-const PREGUNTA = /^(cuanto|cuanta|cuantos|cuantas|quien|quienes|que|cual|cuales|como|donde|cuando|por que|porque|hay|tengo|debo|me debe|dime|muestrame|explicame|resume|resumen)\b/
-
-export function tareaDe(texto: string): Exclude<Tarea, 'revisar'> {
-  const t = texto.trim()
-  if (/[¿?]/.test(t)) return 'preguntar'
-  const n = normalizar(t)
-  if (PREGUNTA.test(n)) return 'preguntar'
-  if (/\d/.test(n) && /\b(pago|pague|pagaron|pagamos|gaste|gastamos|compre|cobre|recibi|me dio|deposito|deposite|transfirio|transferi|abono|abone|cancelo|cancele)\b/.test(n)) return 'anotar'
-  if (/\bq ?\d/.test(n)) return 'anotar'
-  return 'preguntar'
 }
 
 export function negocioId(m: Modelo, neg: NegocioAsistente): string | undefined {
@@ -334,7 +322,7 @@ export interface Uso { gastado: number; tope: number; aviso: boolean }
 
 export type Respuesta =
   | ({ tipo: 'texto'; texto: string } & Uso)
-  | ({ tipo: 'propuesta'; propuesta: PropuestaCruda; texto: string } & Uso)
+  | ({ tipo: 'acciones'; mensaje: string; acciones: unknown[]; texto: string } & Uso)
   | ({ tipo: 'revision'; resumen: string; hallazgos: Hallazgo[] } & Uso)
   | ({ tipo: 'uso' } & Uso)
 
@@ -352,10 +340,7 @@ export function leerRespuesta(x: unknown): Respuesta | null {
   if (!uso || !x || typeof x !== 'object') return null
   const o = x as Record<string, unknown>
   if (o.tipo === 'uso') return { tipo: 'uso', ...uso }
-  if (o.tipo === 'propuesta') {
-    const p = leerCruda(o.propuesta)
-    if (p) return { tipo: 'propuesta', propuesta: p, texto: texto(o.texto), ...uso }
-  }
+  if (o.tipo === 'acciones' && Array.isArray(o.acciones)) return { tipo: 'acciones', mensaje: texto(o.mensaje).trim(), acciones: o.acciones, texto: texto(o.texto).trim(), ...uso }
   if (o.tipo === 'revision' && o.revision && typeof o.revision === 'object') {
     return { tipo: 'revision', resumen: texto((o.revision as Record<string, unknown>).resumen).trim(), hallazgos: leerHallazgos(o.revision), ...uso }
   }

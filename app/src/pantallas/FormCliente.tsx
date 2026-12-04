@@ -43,6 +43,7 @@ export default function FormCliente({ abierta, cliente, onCerrar, onGuardado, ne
     const x = { direccion: vacio(v.direccion), notas: vacio(v.notas), activo: v.activo }
     try {
       const key = cliente ? await esc.editarCliente(cliente.id, info, x) : await esc.crearCliente(info, x)
+      await esc.ponerNegocio(key, negocios.find((n) => n.id === v.negocio_id)?.clave ?? null, cliente?.id)
       const c = { ...(cliente ?? {}), id: key, nombre: info.name } as Cliente
       avisar(cliente ? 'Cliente guardado.' : `Cliente «${c.nombre}» creado.`)
       onGuardado?.(c)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buscarClientes, contextoAnotar, contextoPreguntas, estadoTope, leerHallazgos, leerPropuesta, leerRespuesta, negocioDeRuta, resumenDelMes, rutaDe, tareaDe, textoRevision, usd, type PropuestaCruda } from './asistente'
+import { buscarClientes, contextoAnotar, contextoPreguntas, estadoTope, leerHallazgos, leerPropuesta, leerRespuesta, negocioDeRuta, resumenDelMes, rutaDe, textoRevision, usd, type PropuestaCruda } from './asistente'
 import type { Cobro } from './cobros'
 import type { EntradaDinero } from './entradas'
 import type { Modelo } from './modelo'
@@ -40,17 +40,6 @@ describe('dónde está el asistente', () => {
     expect(rutaDe('dev', 'cliente', 'daniel lópez')).toBe('/clientes/daniel%20l%C3%B3pez')
     expect(rutaDe('dev', 'cliente', '')).toBeNull()
     expect(rutaDe('dev', 'ninguna')).toBeNull()
-  })
-})
-
-describe('qué quiere hacer', () => {
-  it('separa anotar de preguntar', () => {
-    expect(tareaDe('me pagó Daniel Q850 de la mensualidad')).toBe('anotar')
-    expect(tareaDe('pagué Q120 de internet')).toBe('anotar')
-    expect(tareaDe('gasté 300 en gasolina')).toBe('anotar')
-    expect(tareaDe('¿cuánto gané en octubre con Música?')).toBe('preguntar')
-    expect(tareaDe('quién me debe más')).toBe('preguntar')
-    expect(tareaDe('hola')).toBe('preguntar')
   })
 })
 
@@ -137,9 +126,9 @@ describe('revisar el mes con cifras exactas', () => {
 
 describe('lo que responde la función', () => {
   it('lee una propuesta y el gasto del mes', () => {
-    const r = leerRespuesta({ tipo: 'propuesta', propuesta: { tipo: 'pago', cliente_dicho: 'Ana', monto: '850', fecha: '2026-11-20' }, gastado: 1.234, tope: 25 })
-    expect(r?.tipo).toBe('propuesta')
-    if (r?.tipo === 'propuesta') { expect(r.propuesta.monto).toBe(850); expect(r.propuesta.cliente_id).toBe(''); expect(r.gastado).toBe(1.234) }
+    const r = leerRespuesta({ tipo: 'acciones', mensaje: 'Listo', acciones: [{ tipo: 'pago' }], gastado: 1.234, tope: 25 })
+    expect(r?.tipo).toBe('acciones')
+    if (r?.tipo === 'acciones') { expect(r.acciones.length).toBe(1); expect(r.mensaje).toBe('Listo'); expect(r.gastado).toBe(1.234) }
   })
   it('limpia los hallazgos que vienen mal', () => {
     const h = leerHallazgos({ hallazgos: [{ titulo: 'Cobro vencido', detalle: 'Ana', gravedad: 'alta', pantalla: 'cobros', cliente_id: '' }, { titulo: '', pantalla: 'cobros' }, { titulo: 'Otro', pantalla: 'inventada', gravedad: 'x' }, 7] })

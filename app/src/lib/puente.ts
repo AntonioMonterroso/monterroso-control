@@ -115,7 +115,12 @@ export function pagoDeWorld(p: WPayment, proyectos: Map<string, WProject>, x?: E
   }
 }
 
-export function clientesDeWorld(projects: WProject[], rawExtra: unknown, extras: ExtraCliente[], negocioDev: string): Cliente[] {
+export function negociosDeClientes(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {}
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([k, v]) => k && typeof v === 'string' && v.length <= 20).slice(0, 5000)) as Record<string, string>
+}
+
+export function clientesDeWorld(projects: WProject[], rawExtra: unknown, extras: ExtraCliente[], negocioDev: string, negocioDe: (key: string) => string | undefined = () => undefined): Cliente[] {
   const extra: AllExtra = cleanAll(rawExtra)
   const nombres = new Map<string, string>()
   for (const p of projects) { const n = clientName(p); const k = clientKey(n); if (!nombres.has(k)) nombres.set(k, n) }
@@ -125,7 +130,7 @@ export function clientesDeWorld(projects: WProject[], rawExtra: unknown, extras:
     const c = extras.find((x) => x.client_key === k)
     return {
       id: k,
-      negocio_id: negocioDev,
+      negocio_id: negocioDe(k) ?? negocioDev,
       nombre: e.name ?? n,
       rubro: e.rubro ?? null,
       whatsapp: e.phone ?? null,

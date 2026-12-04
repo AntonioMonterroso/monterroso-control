@@ -15,9 +15,9 @@ const PRECIOS: Record<string, { entrada: number; salida: number; largoEntrada?: 
 
 const ORIGENES = [/^https:\/\/control\.studiomonterroso\.com$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
-type Tarea = "uso" | "anotar" | "preguntar" | "revisar";
+type Tarea = "uso" | "chat" | "revisar";
 interface Mensaje { rol: "usuario" | "asistente"; texto: string }
-interface Pedido { tarea: Tarea; mensajes: Mensaje[]; contexto: string }
+interface Pedido { tarea: Tarea; fuerte: boolean; mensajes: Mensaje[]; contexto: string }
 
 function cabeceras(origen: string | null): Record<string, string> {
   const ok = origen && ORIGENES.some((r) => r.test(origen));
@@ -52,21 +52,23 @@ function costo(modelo: string, entrada: number, salida: number): number {
 function leerPedido(x: unknown): Pedido | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
-  const tarea = o.tarea;
-  if (tarea !== "uso" && tarea !== "anotar" && tarea !== "preguntar" && tarea !== "revisar") return null;
+  const t = o.tarea;
+  if (t !== "uso" && t !== "chat" && t !== "anotar" && t !== "preguntar" && t !== "revisar") return null;
+  const tarea: Tarea = t === "anotar" || t === "preguntar" ? "chat" : t;
+  const fuerte = o.nivel === "fuerte";
   const contexto = typeof o.contexto === "string" ? o.contexto : "";
-  if (contexto.length > 60000) return null;
+  if (contexto.length > 160000) return null;
   const crudos = Array.isArray(o.mensajes) ? o.mensajes : [];
-  if (crudos.length > 12) return null;
+  if (crudos.length > 24) return null;
   const mensajes: Mensaje[] = [];
   for (const m of crudos) {
     if (!m || typeof m !== "object") return null;
     const r = m as Record<string, unknown>;
-    if ((r.rol !== "usuario" && r.rol !== "asistente") || typeof r.texto !== "string" || r.texto.length > 2000) return null;
+    if ((r.rol !== "usuario" && r.rol !== "asistente") || typeof r.texto !== "string" || r.texto.length > 4000) return null;
     if (r.texto.trim()) mensajes.push({ rol: r.rol, texto: r.texto });
   }
   if (tarea !== "uso" && tarea !== "revisar" && (!mensajes.length || mensajes[mensajes.length - 1].rol !== "usuario")) return null;
-  return { tarea, mensajes, contexto };
+  return { tarea, fuerte, mensajes, contexto };
 }
 
 function conversacion(mensajes: Mensaje[]): Anthropic.MessageParam[] {
@@ -83,21 +85,26 @@ function conversacion(mensajes: Mensaje[]): Anthropic.MessageParam[] {
 
 const REGLAS = `Eres el asistente de Monterroso Control, el sistema de dinero de Antonio en Guatemala. Hablas en español de Guatemala, de tú, claro y breve. El dinero se escribe así: «Q 1,350.00». Nunca inventes clientes, montos ni datos: usa solo lo que viene en DATOS. Nunca hagas sumas ni restas propias: copia las cifras exactas que vienen en DATOS. No escribas números de teléfono.`;
 
-const SISTEMA_ANOTAR = `${REGLAS}
+const SISTEMA_CHAT = `${REGLAS}
 
-Tu trabajo: Antonio te dice un pago que recibió de un cliente o un gasto que hizo, y tú preparas el registro con la herramienta proponer_registro. Nada se guarda hasta que él lo confirme en pantalla.
-- «me pagó», «me depositó», «recibí» de un cliente = tipo "pago". «pagué», «gasté», «compré» = tipo "gasto".
-- cliente_dicho: el nombre tal como lo escribió Antonio. cliente_id: el id exacto de la lista de clientes solo si hay uno que coincide claramente; si no, "".
-- cobro_clave: la clave exacta del cobro pendiente de ese cliente que mejor encaja (por ejemplo la mensualidad del mes que dijo, o la más vieja vencida); si no sabes, "".
-- monto: número sin «Q» ni comas. fecha: AAAA-MM-DD; si no la dice, la de hoy; «ayer» es un día antes de hoy.
-- forma: una de las formas de pago; si no la dice, "transferencia". destino: el valor exacto de la lista de destinos si lo dice o se deduce (efectivo, el banco que nombra); si no, "".
-- Para gastos: negocio_clave según lo que dice o el negocio en pantalla (si es «todos», usa "dev"); categoria_id: el id exacto de la categoría que mejor encaja; descripcion: corta y clara, como «Internet de noviembre».
-- Los campos que no apliquen van como "" (y monto 0 solo si de verdad no hay monto).
-Si el mensaje no es un pago ni un gasto, o falta el monto, responde en texto con una pregunta corta, sin usar la herramienta.`;
+Eres la asistente personal de Antonio para su dinero: respondes preguntas, anotas pagos y gastos, registras varios meses de golpe, buscas pagos dobles, borras pagos, creas clientes y les pones su mensualidad. Hoy y todo lo demás viene en DATOS.
 
-const SISTEMA_PREGUNTAR = `${REGLAS}
+Cómo trabajas:
+- Para responder preguntas usa solo DATOS y contesta en 1 a 5 frases o una lista corta.
+- Para hacer cambios usa la herramienta proponer_acciones. Nada se guarda hasta que Antonio toque «Hacer» en pantalla, así que propón todo lo que haga falta en una sola lista, en orden.
+- Si falta algo que no puedes deducir (de cuánto es la mensualidad, desde qué mes, de qué cliente, dónde cayó el dinero cuando importa), NO propongas nada: hazle una pregunta corta y clara, todas las dudas juntas en un solo mensaje. Lo que sí puedes deducir, dedúcelo.
+- Antes de proponer un pago revisa en DATOS que ese mes o cobro no esté ya pagado. Si ya está pagado, avísale en vez de proponerlo: sería un pago doble.
 
-Tu trabajo: responder la pregunta de Antonio con los DATOS de abajo, que ya vienen calculados por el sistema. «Lo que gané» = ingresos menos gastos («ganado»). Responde en 1 a 4 frases o una lista corta. Si la respuesta no está en los DATOS, dilo y sugiere en qué pantalla verlo (Lo que me deben, Pagos que recibí, Gastos, Reportes).`;
+Tipos de acción (los campos que no apliquen van "" o 0):
+- pago: un pago recibido de un cliente. cliente = el cliente_id exacto (o el nombre del cliente nuevo de esta misma lista). Si es una mensualidad, mes = AAAA-MM del mes que paga; si es otro cobro, cobro_clave = la clave exacta del cobro pendiente. monto sin «Q» ni comas. fecha AAAA-MM-DD (si no la dice, "" y el sistema usa la fecha en que vencía ese mes). forma: efectivo, transferencia, deposito, tarjeta, cheque u otro (si no la dice, transferencia). destino: el valor exacto de la lista de destinos si lo dice o se deduce; si no, "". «Desde octubre me paga Q500 cada mes» = un pago por cada mes desde octubre hasta el mes de hoy, cada uno con su mes, solo los que no estén pagados.
+- gasto: negocio_clave, categoria_id exacto, descripcion corta («Internet de noviembre»), monto, fecha, forma, destino.
+- borrar_pago: pago_id exacto de la lista de pagos y en nota el motivo corto. Solo cuando Antonio pide borrar o cuando encontraste un doble y él quiere quitarlo. En un doble, borra la copia más nueva y deja la más vieja (la que tiene recibo o comprobante, si solo una lo tiene).
+- crear_cliente: nombre completo, negocio_clave, whatsapp, correo y nit solo si los dice, nota si dice algo útil. Antes revisa que no exista ya en la lista de clientes (también con otro orden de nombres o sin tildes); si existe, no lo crees.
+- crear_trabajo: ponerle mensualidad a un cliente que no tiene. cliente, nombre del trabajo (por ejemplo «Mensualidad página web» o lo que diga), monto = la mensualidad, mes = AAAA-MM desde el que cobra, dia_cobro = día del mes (si no lo dice, 1). Si el cliente ya tiene mensualidad en DATOS, no crees otra: usa esa.
+
+Para buscar pagos dobles: usa la lista «Posibles pagos dobles» y revisa también la lista de pagos (mismo cliente, mismo monto, mismo mes o pocos días). Explica cuáles encontraste con fecha, cliente y monto, y propón borrar las copias solo si Antonio lo pidió; si solo pidió revisar, pregúntale si quiere que los quite.
+
+En el campo mensaje de la herramienta explica en 1 o 2 frases qué preparaste. No repitas la lista: la pantalla ya la muestra.`;
 
 const SISTEMA_REVISAR = `${REGLAS}
 
@@ -106,27 +113,44 @@ Tu trabajo: revisar el mes con los DATOS de abajo (ya calculados por el sistema)
 - hallazgos: lo que Antonio debe revisar o arreglar, de lo más importante a lo menos: cobros vencidos, posibles pagos repetidos, pagos sin comprobante, sin forma o sin decir dónde cayó, gastos fijos sin registrar, gastos sin factura. Cada uno con titulo corto, detalle con las cifras exactas de los DATOS y qué hacer, gravedad (alta, media o baja) y pantalla donde se arregla: "cobros" (lo que me deben), "pagos" (pagos que recibí: comprobantes, forma, dónde cayó, repetidos), "gastos" (gastos y gastos fijos), "cuentas", "cliente" (con su cliente_id exacto, el que va entre corchetes) o "ninguna". cliente_id va "" si no es de un cliente.
 - Si todo está bien, dilo en el resumen y deja hallazgos con lo poco que haya.`;
 
-const PROPONER: Anthropic.Tool = {
-  name: "proponer_registro",
-  description: "Prepara (sin guardar) el registro de un pago recibido de un cliente o de un gasto, para que Antonio lo confirme en pantalla.",
+const ACCIONES: Anthropic.Tool = {
+  name: "proponer_acciones",
+  description: "Prepara (sin guardar) una lista de cambios para que Antonio los confirme en pantalla: pagos, gastos, borrar pagos, crear clientes y poner mensualidades.",
   strict: true,
   input_schema: {
     type: "object",
     properties: {
-      tipo: { type: "string", enum: ["pago", "gasto"] },
-      cliente_dicho: { type: "string" },
-      cliente_id: { type: "string" },
-      cobro_clave: { type: "string" },
-      monto: { type: "number" },
-      fecha: { type: "string" },
-      forma: { type: "string", enum: ["efectivo", "transferencia", "deposito", "tarjeta", "cheque", "otro"] },
-      destino: { type: "string" },
-      negocio_clave: { type: "string", enum: ["dev", "musica", "diseno", "canela", "salario", "sa", ""] },
-      categoria_id: { type: "string" },
-      descripcion: { type: "string" },
-      nota: { type: "string" },
+      mensaje: { type: "string" },
+      acciones: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            tipo: { type: "string", enum: ["pago", "gasto", "borrar_pago", "crear_cliente", "crear_trabajo"] },
+            cliente: { type: "string" },
+            cobro_clave: { type: "string" },
+            mes: { type: "string" },
+            monto: { type: "number" },
+            fecha: { type: "string" },
+            forma: { type: "string", enum: ["efectivo", "transferencia", "deposito", "tarjeta", "cheque", "otro", ""] },
+            destino: { type: "string" },
+            nota: { type: "string" },
+            negocio_clave: { type: "string", enum: ["dev", "musica", "diseno", "canela", "salario", "sa", ""] },
+            categoria_id: { type: "string" },
+            descripcion: { type: "string" },
+            pago_id: { type: "string" },
+            nombre: { type: "string" },
+            whatsapp: { type: "string" },
+            correo: { type: "string" },
+            nit: { type: "string" },
+            dia_cobro: { type: "integer" },
+          },
+          required: ["tipo", "cliente", "cobro_clave", "mes", "monto", "fecha", "forma", "destino", "nota", "negocio_clave", "categoria_id", "descripcion", "pago_id", "nombre", "whatsapp", "correo", "nit", "dia_cobro"],
+          additionalProperties: false,
+        },
+      },
     },
-    required: ["tipo", "cliente_dicho", "cliente_id", "cobro_clave", "monto", "fecha", "forma", "destino", "negocio_clave", "categoria_id", "descripcion", "nota"],
+    required: ["mensaje", "acciones"],
     additionalProperties: false,
   },
 };
@@ -160,7 +184,7 @@ const ENTREGAR: Anthropic.Tool = {
   },
 };
 
-const TOPE_SALIDA: Record<Exclude<Tarea, "uso">, number> = { anotar: 1024, preguntar: 1024, revisar: 8000 };
+const TOPE_SALIDA = { ligero: 3000, fuerte: 12000, revisar: 8000 };
 
 function textoDe(content: { type: string }[]): string {
   return content.flatMap((b) => (b.type === "text" ? [(b as Anthropic.TextBlock).text] : [])).join("\n").trim();
@@ -192,7 +216,7 @@ Deno.serve(async (req: Request) => {
   let crudo: unknown;
   try {
     const t = await req.text();
-    if (t.length > 120000) return responder(origen, 413, { error: "grande", mensaje: "El pedido es demasiado grande." });
+    if (t.length > 300000) return responder(origen, 413, { error: "grande", mensaje: "El pedido es demasiado grande." });
     crudo = JSON.parse(t);
   } catch {
     return responder(origen, 400, { error: "pedido", mensaje: "El pedido no se entendió." });
@@ -210,33 +234,35 @@ Deno.serve(async (req: Request) => {
   if (!llave) return responder(origen, 500, { error: "config", mensaje: "Falta la llave ANTHROPIC_API_KEY en los secretos de la función." });
 
   const tarea = pedido.tarea;
-  const modelo = tarea === "revisar" ? SONNET : HAIKU;
-  const sistemaBase = tarea === "anotar" ? SISTEMA_ANOTAR : tarea === "preguntar" ? SISTEMA_PREGUNTAR : SISTEMA_REVISAR;
+  const fuerte = tarea === "revisar" || pedido.fuerte;
+  const modelo = fuerte ? SONNET : HAIKU;
+  const tope = tarea === "revisar" ? TOPE_SALIDA.revisar : fuerte ? TOPE_SALIDA.fuerte : TOPE_SALIDA.ligero;
+  const sistemaBase = tarea === "revisar" ? SISTEMA_REVISAR : SISTEMA_CHAT;
   const system = `${sistemaBase}\n\nDATOS:\n${pedido.contexto}`;
-  const messages = tarea === "revisar" ? [{ role: "user" as const, content: "Revisa el mes y entrégame la revisión con la herramienta entregar_revision." }] : conversacion(pedido.mensajes.slice(-10));
+  const messages = tarea === "revisar" ? [{ role: "user" as const, content: "Revisa el mes y entrégame la revisión con la herramienta entregar_revision." }] : conversacion(pedido.mensajes.slice(-16));
   if (!messages.length) return responder(origen, 400, { error: "pedido", mensaje: "Escribe algo primero." });
 
   const caracteres = system.length + messages.reduce((s, m) => s + String(m.content).length, 0);
-  const peor = costo(modelo, Math.ceil(caracteres / 2.5) + 1500, TOPE_SALIDA[tarea]);
+  const peor = costo(modelo, Math.ceil(caracteres / 2.5) + 2500, tope);
   if (gastado + peor > TOPE_USD) return responder(origen, 402, { error: "tope", mensaje: `Esta consulta pasaría el tope de USD ${TOPE_USD} del mes.`, ...estado });
 
-  const cliente = new Anthropic({ apiKey: llave, maxRetries: 1, timeout: 90_000 });
+  const cliente = new Anthropic({ apiKey: llave, maxRetries: fuerte ? 0 : 1, timeout: 140_000 });
   let modeloUsado = modelo;
   let entrada = 0;
   let salida = 0;
   let contenido: { type: string }[] = [];
   let motivo: string | null = null;
   try {
-    if (tarea === "revisar") {
+    if (fuerte) {
       const r = await cliente.beta.messages.create({
         model: SONNET,
-        max_tokens: TOPE_SALIDA.revisar,
+        max_tokens: tope,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: [{ model: SONNET_RESPALDO }],
         thinking: { type: "adaptive" },
         output_config: { effort: "medium" },
         system,
-        tools: [ENTREGAR],
+        tools: [tarea === "revisar" ? ENTREGAR : ACCIONES],
         tool_choice: { type: "auto" },
         messages,
       });
@@ -248,11 +274,12 @@ Deno.serve(async (req: Request) => {
     } else {
       const r = await cliente.messages.create({
         model: HAIKU,
-        max_tokens: TOPE_SALIDA[tarea],
+        max_tokens: tope,
         thinking: { type: "disabled" },
         output_config: { effort: "low" },
         system,
-        ...(tarea === "anotar" ? { tools: [PROPONER], tool_choice: { type: "auto" as const } } : {}),
+        tools: [ACCIONES],
+        tool_choice: { type: "auto" as const },
         messages,
       });
       modeloUsado = r.model;
@@ -271,7 +298,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const costoUsd = costo(modeloUsado, entrada, salida);
-  const { error: errIns } = await sb.from("ctl_ia_uso").insert({ modelo: modeloUsado.slice(0, 60), tarea, tokens_entrada: entrada, tokens_salida: salida, costo_usd: costoUsd });
+  const { error: errIns } = await sb.from("ctl_ia_uso").insert({ modelo: modeloUsado.slice(0, 60), tarea: tarea === "revisar" ? "revisar" : fuerte ? "anotar" : "preguntar", tokens_entrada: entrada, tokens_salida: salida, costo_usd: costoUsd });
   if (errIns) console.error("ctl_ia_uso", errIns.message);
   const nuevo = Math.round((gastado + costoUsd) * 1_000_000) / 1_000_000;
   const fin = { gastado: nuevo, tope: TOPE_USD, aviso: nuevo >= AVISO_USD, costo: costoUsd };
@@ -282,10 +309,9 @@ Deno.serve(async (req: Request) => {
     if (rev) return responder(origen, 200, { tipo: "revision", revision: rev, ...fin });
     return responder(origen, 200, { tipo: "texto", texto: textoDe(contenido) || "No se pudo armar la revisión. Intenta otra vez.", ...fin });
   }
-  if (tarea === "anotar") {
-    const prop = herramientaDe(contenido, "proponer_registro");
-    if (prop) return responder(origen, 200, { tipo: "propuesta", propuesta: prop, texto: textoDe(contenido), ...fin });
-  }
+  const acc = herramientaDe(contenido, "proponer_acciones") as { mensaje?: unknown; acciones?: unknown } | null;
+  if (acc && Array.isArray(acc.acciones) && acc.acciones.length) return responder(origen, 200, { tipo: "acciones", mensaje: typeof acc.mensaje === "string" ? acc.mensaje : "", acciones: acc.acciones, texto: textoDe(contenido), ...fin });
+  if (acc && typeof acc.mensaje === "string" && acc.mensaje.trim() && !textoDe(contenido)) return responder(origen, 200, { tipo: "texto", texto: acc.mensaje, ...fin });
   if (motivo === "max_tokens" && !textoDe(contenido)) return responder(origen, 200, { tipo: "texto", texto: "La respuesta salió muy larga. Pregunta algo más corto.", ...fin });
   return responder(origen, 200, { tipo: "texto", texto: textoDe(contenido) || "No tengo una respuesta para eso.", ...fin });
 });

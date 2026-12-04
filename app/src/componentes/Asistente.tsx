@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Mic, MicOff, Pencil, ScanSearch, SendHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, Mic, MicOff, Pencil, ScanSearch, SendHorizontal, Sparkles, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAvisar } from './Avisos'
@@ -7,18 +7,18 @@ import { subirAvisos } from './Ventana'
 import { useDatos } from '../lib/datos'
 import { quetzales } from '../lib/dinero'
 import { useEscribir } from '../lib/escribir'
-import { fechaCorta } from '../lib/fechas'
 import { useModelo } from '../lib/modelo'
-import { nombreForma } from '../lib/pagosDestino'
 import { useSesion } from '../lib/sesion'
 import { configurado, supabase } from '../lib/supabase'
 import { useCobros, useEntradas, useHoy, usePeriodo } from '../lib/usos'
-import { pendientes, type Cobro } from '../lib/cobros'
-import type { Cliente } from '../lib/tipos'
+import type { Cobro } from '../lib/cobros'
 import {
-  NOMBRE_NEGOCIO, NOMBRE_PANTALLA, TOPE_USD, contextoAnotar, contextoPreguntas, cuentaDeForma, estadoTope, leerPropuesta, leerRespuesta, leerUso, negocioDeRuta, negocioId,
-  nombrePeriodo, resumenDelMes, rutaDe, tareaDe, textoRevision, usd, type Hallazgo, type Lectura, type NegocioAsistente, type PropuestaCruda, type ResumenRevision, type Tarea,
+  NOMBRE_NEGOCIO, NOMBRE_PANTALLA, TOPE_USD, contextoAnotar, contextoPreguntas, cuentaDeForma, estadoTope, leerRespuesta, leerUso, negocioDeRuta,
+  nombrePeriodo, resumenDelMes, rutaDe, textoRevision, usd, type Hallazgo, type NegocioAsistente, type ResumenRevision, type Tarea,
 } from '../lib/asistente'
+import { contextoPagos, contextoTrabajos, esFuerte, leerAcciones, planear, resumenPlan, totalDe, type AccionCruda, type Paso } from '../lib/asistenteAcciones'
+import { cleanAll, conClienteCreado } from '../lib/world'
+import { negociosDeClientes } from '../lib/puente'
 import { camposGasto } from '../pantallas/gastos/campos'
 import { VentanaPago, guardarUltimoDestino, leerUltimoDestino, useOpcionesDestino } from '../pantallas/cobros/Ventanas'
 
@@ -26,7 +26,7 @@ type Burbuja =
   | { id: number; rol: 'usuario'; texto: string }
   | { id: number; rol: 'asistente'; texto: string }
   | { id: number; rol: 'error'; texto: string }
-  | { id: number; rol: 'propuesta'; cruda: PropuestaCruda; nota: string; clienteId: string | null; estado: 'pendiente' | 'guardado' | 'cancelado'; neg: NegocioAsistente }
+  | { id: number; rol: 'plan'; mensaje: string; acciones: AccionCruda[]; estado: 'pendiente' | 'hecho' | 'cancelado' | 'deshecho'; neg: NegocioAsistente; hechos: Paso[]; fallo: string | null; deshacer: (() => Promise<void>) | null }
   | { id: number; rol: 'revision'; resumen: string; hallazgos: Hallazgo[]; cifras: ResumenRevision; neg: NegocioAsistente }
 
 interface ResultadoVoz { readonly isFinal: boolean; readonly [i: number]: { transcript: string } }
@@ -43,7 +43,7 @@ function ctorVoz(): CtorVoz | null {
 let siguienteId = 1
 const nuevoId = () => siguienteId++
 
-async function llamar(cuerpo: { tarea: Tarea | 'uso'; mensajes?: { rol: 'usuario' | 'asistente'; texto: string }[]; contexto?: string }): Promise<unknown> {
+async function llamar(cuerpo: { tarea: Tarea | 'uso'; nivel?: 'ligero' | 'fuerte'; mensajes?: { rol: 'usuario' | 'asistente'; texto: string }[]; contexto?: string }): Promise<unknown> {
   const { data, error } = await supabase.functions.invoke('asistente', { body: { mensajes: [], contexto: '', ...cuerpo } })
   if (!error) return data
   const ctx = (error as { context?: unknown }).context
@@ -62,7 +62,7 @@ function historial(l: Burbuja[]): { rol: 'usuario' | 'asistente'; texto: string 
   return l.flatMap((b): { rol: 'usuario' | 'asistente'; texto: string }[] => {
     if (b.rol === 'usuario') return [{ rol: 'usuario', texto: b.texto }]
     if (b.rol === 'asistente') return [{ rol: 'asistente', texto: b.texto }]
-    if (b.rol === 'propuesta') return [{ rol: 'asistente', texto: `Preparé un ${b.cruda.tipo} de ${quetzales(b.cruda.monto)}${b.cruda.cliente_dicho ? ` de ${b.cruda.cliente_dicho}` : ''}: ${b.estado === 'guardado' ? 'ya se guardó' : b.estado === 'cancelado' ? 'se canceló' : 'falta confirmarlo'}.` }]
+    if (b.rol === 'plan') return [{ rol: 'asistente', texto: `${b.mensaje ? `${b.mensaje} ` : ''}(${b.hechos.length ? resumenPlan(b.hechos, b.estado) : `Propuse ${b.acciones.length} cambio(s): ${b.acciones.map((a) => `${a.tipo}${a.cliente ? ` ${a.cliente}` : ''}${a.mes ? ` ${a.mes}` : ''}${a.monto ? ` ${a.monto}` : ''}`).join('; ')}. Estado: ${b.estado === 'cancelado' ? 'se canceló' : 'falta que lo confirme'}.`})` }]
     return []
   }).slice(-10)
 }
@@ -120,7 +120,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
   const entradas = useEntradas()
   const destinos = useOpcionesDestino()
   const [texto, setTexto] = useState('')
-  const [ocupado, setOcupado] = useState<Tarea | null>(null)
+  const [ocupado, setOcupado] = useState<'ligero' | 'fuerte' | 'revisar' | null>(null)
   const [voz, setVoz] = useState(false)
   const vozRef = useRef<Reconocedor | null>(null)
   const areaRef = useRef<HTMLTextAreaElement>(null)
@@ -159,18 +159,22 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
     const t = (crudo ?? texto).trim()
     if (!t || ocupado || apagado) return
     vozRef.current?.stop()
-    const tarea = tareaDe(t)
     const previos = historial(burbujas)
+    const nivel = esFuerte(t, previos.filter((x) => x.rol === 'usuario').map((x) => x.texto)) ? 'fuerte' : 'ligero'
     agregar({ id: nuevoId(), rol: 'usuario', texto: t })
     setTexto('')
-    setOcupado(tarea)
+    setOcupado(nivel)
     try {
-      const contexto = tarea === 'anotar' ? contextoAnotar(m, cobros, neg, hoy, destinos) : contextoPreguntas(m, cobros, periodo, neg, hoy)
-      const r = leerRespuesta(await llamar({ tarea, mensajes: [...previos, { rol: 'usuario', texto: t }], contexto }))
+      const contexto = [contextoPreguntas(m, cobros, periodo, neg, hoy), contextoAnotar(m, cobros, neg, hoy, destinos), contextoTrabajos(m, cobros), ...(nivel === 'fuerte' || /pago|doble|repet|borr|elimin|recibo/i.test(t) ? [contextoPagos(m, cobros, hoy)] : [])].join('\n\n')
+      const r = leerRespuesta(await llamar({ tarea: 'chat', nivel, mensajes: [...previos, { rol: 'usuario', texto: t }], contexto }))
       if (!r) throw new Error('La respuesta no se entendió.')
       setGastado(r.gastado)
-      if (r.tipo === 'propuesta') agregar({ id: nuevoId(), rol: 'propuesta', cruda: r.propuesta, nota: r.texto, clienteId: null, estado: 'pendiente', neg })
-      else if (r.tipo === 'texto') agregar({ id: nuevoId(), rol: 'asistente', texto: r.texto })
+      if (r.tipo === 'acciones') {
+        const acciones = leerAcciones(r.acciones)
+        if (r.texto) agregar({ id: nuevoId(), rol: 'asistente', texto: r.texto })
+        if (acciones.length) agregar({ id: nuevoId(), rol: 'plan', mensaje: r.mensaje, acciones, estado: 'pendiente', neg, hechos: [], fallo: null, deshacer: null })
+        else if (!r.texto) agregar({ id: nuevoId(), rol: 'asistente', texto: r.mensaje || 'No entendí qué hacer. Dímelo de otra forma.' })
+      } else if (r.tipo === 'texto') agregar({ id: nuevoId(), rol: 'asistente', texto: r.texto })
     } catch (e) {
       usoDeError(e)
       agregar({ id: nuevoId(), rol: 'error', texto: e instanceof Error ? e.message : 'Algo falló.' })
@@ -230,7 +234,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar() }
   }
 
-  const ejemplos = ['Me pagó Daniel Q850 de la mensualidad', 'Pagué Q120 de internet', '¿Quién me debe más?', '¿Cuánto gané este mes?']
+  const ejemplos = ['Me pagó Daniel Q850 de la mensualidad', 'Desde octubre Ana me paga Q500 cada mes', 'Revisa que no haya pagos dobles', 'Crea el cliente Luis Gómez de Música', 'Pagué Q120 de internet', '¿Cuánto gané este mes?']
 
   return (
     <div className="c-asis-caja">
@@ -249,7 +253,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
         {!sinSesion && tope === 'aviso' && <p className="c-asis-nota c-asis-nota-aviso" role="status">Ya vas en {usd(gastado ?? 0)} de {usd(TOPE_USD)} este mes. Al llegar a {usd(TOPE_USD)} se apaga hasta el mes que viene.</p>}
         {burbujas.length === 0 && (
           <div className="c-asis-bienvenida">
-            <p>Dime un pago o un gasto y lo dejo listo para que lo confirmes, o pregúntame por tu dinero. Nada se guarda sin que toques «Guardar».</p>
+            <p>Soy tu asistente: anoto pagos y gastos (también varios meses de golpe), busco pagos dobles, borro pagos, creo clientes y les pongo su mensualidad. Si me falta algo, te pregunto. Nada se guarda hasta que toques «Hacer».</p>
             <div className="c-asis-ejemplos" role="group" aria-label="Ejemplos">
               {ejemplos.map((x) => <button key={x} type="button" className="m-chip" disabled={apagado} onClick={() => { setTexto(x); areaRef.current?.focus() }} title={`Escribe «${x}» en el cuadro para que lo cambies o lo envíes`}>{x}</button>)}
             </div>
@@ -261,15 +265,14 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
           if (b.rol === 'error') return <p key={b.id} className="c-asis-msg" data-rol="error" role="alert">{b.texto}</p>
           if (b.rol === 'revision') return <TarjetaRevision key={b.id} b={b} onIr={onCerrar} />
           return (
-            <TarjetaPropuesta key={b.id} b={b} cobros={cobros} hoy={hoy} destinos={destinos}
-              onCambiarCliente={(id) => cambiar(b.id, (x) => (x.rol === 'propuesta' ? { ...x, clienteId: id } : x))}
-              onEstado={(estado) => cambiar(b.id, (x) => (x.rol === 'propuesta' ? { ...x, estado } : x))}
+            <TarjetaPlan key={b.id} b={b} cobros={cobros} hoy={hoy} destinos={destinos}
+              onCambiar={(f) => cambiar(b.id, (x) => (x.rol === 'plan' ? f(x) : x))}
               onCambiarPago={(cobro, inicial) => setCambiarPago({ cobro, inicial, id: b.id })}
               onCambiarGasto={(inicial) => setCambiarGasto({ inicial, id: b.id })}
             />
           )
         })}
-        {ocupado && <p className="c-asis-msg c-asis-pensando" data-rol="asistente" role="status"><span aria-hidden /><span aria-hidden /><span aria-hidden />{ocupado === 'revisar' ? 'Revisando el mes…' : ocupado === 'anotar' ? 'Preparando el registro…' : 'Buscando la respuesta…'}</p>}
+        {ocupado && <p className="c-asis-msg c-asis-pensando" data-rol="asistente" role="status"><span aria-hidden /><span aria-hidden /><span aria-hidden />{ocupado === 'revisar' ? 'Revisando el mes…' : ocupado === 'fuerte' ? 'Pensándolo con calma…' : 'Buscando la respuesta…'}</p>}
       </div>
 
       <div className="c-asis-acciones">
@@ -278,7 +281,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
 
       <form className="c-asis-escribir" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
         <label htmlFor="asis-texto" className="sr-only">Escribe al asistente</label>
-        <textarea id="asis-texto" ref={areaRef} className="m-entrada" rows={2} maxLength={1500} value={texto} disabled={apagado} placeholder={voz ? 'Te escucho…' : 'Pago, gasto o pregunta'} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} />
+        <textarea id="asis-texto" ref={areaRef} className="m-entrada" rows={2} maxLength={3000} value={texto} disabled={apagado} placeholder={voz ? 'Te escucho…' : 'Dime qué hago o pregúntame'} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} />
         {puedeVoz && <button type="button" className="m-icono-btn c-asis-mic" data-activo={voz ? 'si' : 'no'} disabled={apagado} onClick={dictar} aria-pressed={voz} aria-label={voz ? 'Dejar de dictar' : 'Dictar con la voz'} title={voz ? 'Deja de escuchar' : 'Dicta con la voz; lo que digas se escribe en el cuadro'}>{voz ? <MicOff aria-hidden /> : <Mic aria-hidden />}</button>}
         <button type="submit" className="m-icono-btn c-asis-enviar" disabled={apagado || !!ocupado || !texto.trim()} aria-label="Enviar" title={!texto.trim() ? 'Apagado: escribe algo primero' : 'Envía el mensaje al asistente (Enter)'}><SendHorizontal aria-hidden /></button>
       </form>
@@ -288,7 +291,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
       </footer>
 
       {cambiarPago && (
-        <VentanaPago cobro={cambiarPago.cobro} inicial={cambiarPago.inicial} onCerrar={() => setCambiarPago(null)} onHecho={() => { const id = cambiarPago.id; cambiar(id, (x) => (x.rol === 'propuesta' ? { ...x, estado: 'guardado' } : x)) }} />
+        <VentanaPago cobro={cambiarPago.cobro} inicial={cambiarPago.inicial} onCerrar={() => setCambiarPago(null)} onHecho={() => { const id = cambiarPago.id; cambiar(id, (x) => (x.rol === 'plan' ? { ...x, estado: 'hecho', deshacer: null } : x)) }} />
       )}
       <FormRegistro
         abierta={cambiarGasto != null}
@@ -300,7 +303,7 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
         onGuardar={async (d) => {
           await guardar('ctl_gastos', null, d)
           const id = cambiarGasto?.id
-          if (id != null) cambiar(id, (x) => (x.rol === 'propuesta' ? { ...x, estado: 'guardado' } : x))
+          if (id != null) cambiar(id, (x) => (x.rol === 'plan' ? { ...x, estado: 'hecho', deshacer: null } : x))
         }}
         onCerrar={() => setCambiarGasto(null)}
       />
@@ -308,97 +311,162 @@ function Panel({ neg, burbujas, setBurbujas, gastado, setGastado, onCerrar }: {
   )
 }
 
-function TarjetaPropuesta({ b, cobros, hoy, destinos, onCambiarCliente, onEstado, onCambiarPago, onCambiarGasto }: {
-  b: Extract<Burbuja, { rol: 'propuesta' }>
+function TarjetaPlan({ b, cobros, hoy, destinos, onCambiar, onCambiarPago, onCambiarGasto }: {
+  b: Extract<Burbuja, { rol: 'plan' }>
   cobros: Cobro[]
   hoy: string
   destinos: { valor: string; nombre: string }[]
-  onCambiarCliente: (id: string) => void
-  onEstado: (e: 'guardado' | 'cancelado') => void
+  onCambiar: (f: (x: Extract<Burbuja, { rol: 'plan' }>) => Extract<Burbuja, { rol: 'plan' }>) => void
   onCambiarPago: (cobro: Cobro, inicial: { fecha: string; monto: number; forma: string; destino: string; nota: string }) => void
   onCambiarGasto: (inicial: Record<string, unknown>) => void
 }) {
   const m = useModelo()
+  const d = useDatos()
   const esc = useEscribir()
-  const { guardar, borrar } = useDatos()
   const avisar = useAvisar()
+  const pasos = useMemo(() => (b.estado === 'pendiente' ? planear(b.acciones, { m, cobros, hoy, neg: b.neg, destinos, ultimoDestino: leerUltimoDestino() }) : b.hechos), [b.estado, b.acciones, b.hechos, b.neg, m, cobros, hoy, destinos])
+  const posibles = pasos.filter((p) => !p.problema)
+  const [marcados, setMarcados] = useState<Set<number>>(() => new Set(posibles.map((p) => p.n)))
   const [ocupado, setOcupado] = useState(false)
-  const valido = (d: string) => destinos.some((x) => x.valor === d)
-  const ultimo = leerUltimoDestino()
-  const caja = b.cruda.destino === 'efectivo' ? destinos.find((x) => x.valor.startsWith('e:'))?.valor : undefined
-  const destino = valido(b.cruda.destino) ? b.cruda.destino : caja ?? (b.cruda.tipo === 'pago' && valido(ultimo) ? ultimo : '')
-  const forzado = b.clienteId ? m.clientes.find((c) => c.id === b.clienteId) : undefined
-  const l: Lectura = leerPropuesta({ ...b.cruda, destino }, m, cobros, b.neg, hoy, forzado)
-  const nombreDestino = (d: string) => destinos.find((x) => x.valor === d)?.nombre ?? 'Sin indicar'
+  const nombreDestino = (v: string) => destinos.find((x) => x.valor === v)?.nombre ?? ''
 
-  if (b.estado !== 'pendiente') {
-    return <p className="c-asis-msg c-asis-hecho" data-rol="asistente">{b.estado === 'guardado' ? <><Check size={14} aria-hidden /> Guardado: {b.cruda.tipo === 'pago' ? 'pago' : 'gasto'} de {quetzales(b.cruda.monto)}.</> : 'Cancelado: no se guardó nada.'}</p>
+  const necesita = (p: Paso): number | null => (p.tipo === 'pago' && p.trabajo != null ? p.trabajo : null)
+  const elegidos = pasos.filter((p) => marcados.has(p.n) && !p.problema)
+  const faltaTrabajo = elegidos.find((p) => { const t = necesita(p); return t != null && !marcados.has(t) })
+  const clientesNuevos = new Set(pasos.filter((p) => p.tipo === 'crear_cliente').map((p) => (p.tipo === 'crear_cliente' ? p.clave : '')))
+  const faltaCliente = elegidos.find((p) => (p.tipo === 'pago' || p.tipo === 'crear_trabajo') && clientesNuevos.has(p.cliente_id) && !elegidos.some((x) => x.tipo === 'crear_cliente' && x.clave === p.cliente_id))
+  const bloqueo = faltaTrabajo ? 'Marca también la mensualidad nueva: esos pagos dependen de ella.' : faltaCliente ? 'Marca también el cliente nuevo: lo demás depende de él.' : null
+
+  const alternar = (n: number) => setMarcados((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x })
+  const todas = marcados.size === posibles.length && posibles.length > 0
+
+  const hacer = async () => {
+    if (ocupado || !elegidos.length || bloqueo) return
+    setOcupado(true)
+    const atras: (() => Promise<void>)[] = []
+    const hechos: Paso[] = []
+    const trabajos = new Map<number, string>()
+    let recibo = 0
+    let fallo: string | null = null
+    try {
+      const nuevos = elegidos.filter((p): p is Extract<Paso, { tipo: 'crear_cliente' }> => p.tipo === 'crear_cliente')
+      if (nuevos.length) {
+        const antes = d.ajustes.clientExtra
+        const antesNeg = d.ajustes.ctlClienteNegocio ?? {}
+        let extra = cleanAll(antes)
+        const neg = { ...negociosDeClientes(antesNeg) }
+        for (const c of nuevos) {
+          extra = conClienteCreado(extra, c.clave, { name: c.nombre, rubro: '', phone: c.whatsapp, email: c.correo, nit: c.nit })
+          const clave = m.negocios.find((x) => x.id === c.negocio_id)?.clave
+          if (clave && clave !== 'dev') neg[c.clave] = clave
+        }
+        await d.guardarAjustes({ clientExtra: extra, ctlClienteNegocio: neg })
+        atras.push(async () => { await d.guardarAjustes({ clientExtra: antes, ctlClienteNegocio: antesNeg }) })
+        for (const c of nuevos) {
+          if (c.notas) {
+            const f = await d.guardar('ctl_cliente_extra', null, { client_key: c.clave, direccion: null, notas: c.notas, activo: true })
+            atras.push(async () => { await d.borrar('ctl_cliente_extra', [f.id]) })
+          }
+          hechos.push(c)
+        }
+      }
+      for (const p of elegidos) {
+        if (p.tipo !== 'crear_trabajo') continue
+        const w = await esc.guardarProyecto(null, { nombre: p.nombre, clienteNombre: p.clienteNombre, descripcion: null, estado: 'en_curso', fecha_entrega: null, inscripcion_total: 0, mensualidad: p.mensualidad, dia_cobro: p.dia, mensualidad_inicio: `${p.desde}-01`, mensualidad_fin: null, monto_unico: 0 }, { inscripcion_forma: null, partes: [], fecha_firma: null })
+        trabajos.set(p.n, w.id)
+        atras.push(async () => { await d.borrar('projects', [w.id]) })
+        hechos.push(p)
+      }
+      const borrar = elegidos.filter((p): p is Extract<Paso, { tipo: 'borrar_pago' }> => p.tipo === 'borrar_pago' && !!p.pago)
+      if (borrar.length) {
+        atras.push(await esc.eliminarPagos(borrar.map((p) => p.pago).filter((x): x is NonNullable<typeof x> => !!x)))
+        hechos.push(...borrar)
+      }
+      for (const p of elegidos) {
+        if (p.tipo === 'pago') {
+          const clave = p.clave ?? (p.trabajo != null && trabajos.has(p.trabajo) ? `m:${trabajos.get(p.trabajo)}:${p.mes}` : null)
+          if (!clave) continue
+          atras.push(await esc.registrarPago({ clave, cliente_id: p.cliente_id }, { fecha: p.fecha, monto: p.monto ?? 0, forma: p.forma, destino: p.destino || null, referencia: null, nota: p.nota || null, comprobantes: [] }, esc.siguienteRecibo(recibo++)))
+          if (p.destino) guardarUltimoDestino(p.destino)
+          hechos.push(p)
+        } else if (p.tipo === 'gasto') {
+          const valores: Valores = { fecha: p.fecha, monto: (p.monto ?? 0).toFixed(2), descripcion: p.descripcion, negocio_id: p.negocio_id, categoria_id: p.categoria_id, cliente_id: p.cliente_id, cuenta: cuentaDeForma(p.forma), destino: p.destino, proveedor: '', proveedor_nit: '', factura_serie: '', factura_numero: '' }
+          const f = await d.guardar('ctl_gastos', null, convertir(camposGasto(m), valores))
+          atras.push(async () => { await d.borrar('ctl_gastos', [f.id]) })
+          hechos.push(p)
+        }
+      }
+    } catch (e) {
+      fallo = e instanceof Error ? e.message : 'Algo falló a medio camino.'
+    }
+    const deshacer = atras.length ? async () => { for (const f of [...atras].reverse()) await f() } : null
+    onCambiar((x) => ({ ...x, estado: 'hecho', hechos, fallo, deshacer }))
+    setOcupado(false)
+    if (fallo) avisar(`Se hicieron ${hechos.length} de ${elegidos.length}. ${fallo}`, 'error')
+    else avisar(resumenPlan(hechos, 'hecho').replace('Propuse: ', 'Hecho: ').replace(' Estado: ya se hizo.', ''), 'bien', deshacer ? { texto: 'Deshacer', hacer: async () => { await deshacer(); onCambiar((x) => ({ ...x, estado: 'deshecho', deshacer: null })); avisar('Se deshizo.') } } : undefined)
   }
-  if (l.tipo === 'error') return <p className="c-asis-msg" data-rol="error">{l.texto}</p>
-  if (l.tipo === 'elegir') {
-    const nid = negocioId(m, b.neg)
-    const respaldo: Cliente[] = l.opciones.length ? l.opciones : m.clientes.filter((c) => !c.archivado && (!nid || c.negocio_id === nid) && pendientes(cobros).some((x) => x.cliente_id === c.id)).slice(0, 8)
+
+  const deshacerTodo = async () => {
+    if (!b.deshacer || ocupado) return
+    setOcupado(true)
+    try { await b.deshacer(); onCambiar((x) => ({ ...x, estado: 'deshecho', deshacer: null })); avisar('Se deshizo todo.') } catch (e) { avisar(e instanceof Error ? e.message : 'No se pudo deshacer.', 'error') }
+    setOcupado(false)
+  }
+
+  if (b.estado === 'cancelado') return <p className="c-asis-msg c-asis-hecho" data-rol="asistente">Cancelado: no se hizo nada.</p>
+  if (b.estado === 'deshecho') return <p className="c-asis-msg c-asis-hecho" data-rol="asistente">Se deshizo: todo quedó como estaba.</p>
+  if (b.estado === 'hecho') {
     return (
-      <div className="c-asis-tarjeta" role="group" aria-label="Elegir el cliente">
-        <p><b>{l.opciones.length ? `¿Cuál «${l.dicho}»?` : `No encontré a «${l.dicho || 'ese cliente'}» entre tus clientes.`}</b> {l.opciones.length ? 'Hay más de uno con ese nombre.' : respaldo.length ? 'Elige a quién va el pago:' : 'Revisa el nombre y escríbelo otra vez.'}</p>
-        <div className="c-asis-opciones">
-          {respaldo.map((c) => <button key={c.id} type="button" className="m-btn m-btn-secundario m-btn-sm" onClick={() => onCambiarCliente(c.id)} title={`Usa a ${c.nombre} para este ${b.cruda.tipo}`}>{c.nombre}<small>{m.negocios.find((n) => n.id === c.negocio_id)?.nombre}</small></button>)}
-        </div>
-        <div className="c-asis-botones"><button type="button" className="m-btn m-btn-secundario m-btn-sm" onClick={() => onEstado('cancelado')} title="Descarta este registro sin guardar nada">Cancelar</button></div>
+      <div className="c-asis-tarjeta" role="group" aria-label="Lo que se hizo">
+        <p className="c-asis-hecho"><Check size={14} aria-hidden /> {resumenPlan(b.hechos, 'hecho').replace('Propuse: ', 'Hecho: ').replace(' Estado: ya se hizo.', '')}</p>
+        {b.fallo && <p className="c-asis-problema" role="alert">Se paró a medio camino: {b.fallo}</p>}
+        {b.deshacer && <div className="c-asis-botones"><button type="button" className="m-btn m-btn-secundario m-btn-sm" disabled={ocupado} onClick={() => void deshacerTodo()} title="Regresa todo lo que se hizo en esta lista a como estaba"><Undo2 size={14} aria-hidden /> Deshacer todo</button></div>}
       </div>
     )
   }
 
-  const guardarPago = async () => {
-    if (l.tipo !== 'pago' || !l.cobro || l.problema || ocupado) return
-    setOcupado(true)
-    try {
-      const deshacer = await esc.registrarPago(l.cobro, { fecha: l.fecha, monto: l.monto, forma: l.forma, destino: l.destino || null, referencia: null, nota: l.nota || null, comprobantes: [] }, esc.siguienteRecibo())
-      if (l.destino) guardarUltimoDestino(l.destino)
-      onEstado('guardado')
-      avisar('Pago registrado.', 'bien', { texto: 'Deshacer', hacer: async () => { await deshacer(); avisar('Se deshizo.') } })
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : 'No se pudo registrar.', 'error')
-      setOcupado(false)
-    }
+  const solo = pasos.length === 1 ? pasos[0] : null
+  const cobroSolo = solo?.tipo === 'pago' && solo.clave ? cobros.find((c) => c.clave === solo.clave) : undefined
+  const puedeCambiar = !!solo && !solo.problema && ((solo.tipo === 'pago' && !!cobroSolo) || solo.tipo === 'gasto')
+  const cambiarSolo = () => {
+    if (!solo) return
+    if (solo.tipo === 'pago' && cobroSolo) onCambiarPago(cobroSolo, { fecha: solo.fecha, monto: Math.min(solo.monto ?? 0, cobroSolo.saldo), forma: solo.forma, destino: solo.destino, nota: solo.nota })
+    else if (solo.tipo === 'gasto') onCambiarGasto({ fecha: solo.fecha, monto: (solo.monto ?? 0).toFixed(2), descripcion: solo.descripcion, negocio_id: solo.negocio_id, categoria_id: solo.categoria_id, cliente_id: '', cuenta: cuentaDeForma(solo.forma), destino: solo.destino, proveedor: '', proveedor_nit: '', factura_serie: '', factura_numero: '' })
   }
-
-  const valoresGasto = (): Valores => l.tipo !== 'gasto' ? {} : ({
-    fecha: l.fecha, monto: l.monto.toFixed(2), descripcion: l.descripcion, negocio_id: l.negocio_id, categoria_id: l.categoria_id, cliente_id: l.cliente?.id ?? '',
-    cuenta: cuentaDeForma(l.forma), destino: l.destino, proveedor: '', proveedor_nit: '', factura_serie: '', factura_numero: '',
-  })
-
-  const guardarGasto = async () => {
-    if (l.tipo !== 'gasto' || l.problema || ocupado) return
-    setOcupado(true)
-    try {
-      const f = await guardar('ctl_gastos', null, convertir(camposGasto(m), valoresGasto()))
-      onEstado('guardado')
-      avisar(`Gasto «${l.descripcion}» guardado.`, 'bien', { texto: 'Deshacer', hacer: async () => { await borrar('ctl_gastos', [f.id]); avisar('Se deshizo.') } })
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : 'No se pudo guardar.', 'error')
-      setOcupado(false)
-    }
-  }
-
-  const negocio = (id: string) => m.negocios.find((n) => n.id === id)?.nombre ?? ''
-  const categoria = (id: string) => m.categorias.find((c) => c.id === id)?.nombre ?? ''
-  const filas: [string, string][] = l.tipo === 'pago'
-    ? [['Cliente', l.cliente.nombre], ['Cobro', l.cobro ? `${l.cobro.concepto} · pendiente ${quetzales(l.cobro.saldo)}` : 'No debe nada'], ['Fecha', fechaCorta(l.fecha)], ['Forma', nombreForma(l.forma)], ['Dónde cayó', l.destino ? nombreDestino(l.destino) : 'Sin indicar'], ...(l.nota ? [['Nota', l.nota] as [string, string]] : [])]
-    : [['Descripción', l.descripcion || 'Sin descripción'], ['Fecha', fechaCorta(l.fecha)], ['Negocio', negocio(l.negocio_id) || 'Sin negocio'], ['Categoría', categoria(l.categoria_id) || 'Sin categoría'], ...(l.cliente ? [['Cliente', l.cliente.nombre] as [string, string]] : []), ['Forma', nombreForma(l.forma)], ['Salió de', l.destino ? nombreDestino(l.destino) : 'Sin indicar']]
-  const titulo = l.tipo === 'pago' ? 'Pago de cliente' : 'Gasto'
-  const cambiarTitulo = l.tipo === 'pago' ? (l.cobro ? 'Abre «Registrar pago» con estos datos para cambiarlos, aplicar saldo a favor o subir el comprobante' : 'Apagado: este cliente no tiene cobros pendientes') : 'Abre «Nuevo gasto» con estos datos para cambiarlos o subir la factura'
+  const borra = elegidos.some((p) => p.tipo === 'borrar_pago')
+  const ETIQUETA: Record<Paso['tipo'], string> = { pago: 'Pago', gasto: 'Gasto', borrar_pago: 'Borrar', crear_cliente: 'Cliente nuevo', crear_trabajo: 'Mensualidad' }
 
   return (
-    <div className="c-asis-tarjeta" role="group" aria-label={`Propuesta: ${titulo}`}>
-      <div className="c-asis-tarjeta-cabeza"><span className="m-etiqueta">{titulo} · sin guardar</span><b className="m-cifra">{quetzales(l.monto)}</b></div>
-      {b.nota && <p className="m-texto-suave">{b.nota}</p>}
-      <dl className="c-asis-datos">{filas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {l.problema && <p className="c-asis-problema" role="status">{l.problema}{l.tipo === 'pago' && l.cobro ? ' Usa «Cambiar» para completarlo.' : l.tipo === 'gasto' ? ' Usa «Cambiar» para completarlo.' : ''}</p>}
+    <div className="c-asis-tarjeta c-asis-plan" role="group" aria-label="Lo que voy a hacer">
+      <div className="c-asis-tarjeta-cabeza">
+        <span className="m-etiqueta">Lo que voy a hacer · sin guardar</span>
+        {totalDe(pasos, 'pago') > 0 && <b className="m-cifra">{quetzales(totalDe(pasos, 'pago'))}</b>}
+      </div>
+      {b.mensaje && <p className="m-texto-suave">{b.mensaje}</p>}
+      {posibles.length > 1 && (
+        <label className="c-asis-todas"><input type="checkbox" checked={todas} onChange={() => setMarcados(todas ? new Set() : new Set(posibles.map((p) => p.n)))} /> Marcar todas ({posibles.length})</label>
+      )}
+      <ul className="c-asis-pasos">
+        {pasos.map((p) => (
+          <li key={p.n} data-tipo={p.tipo} data-problema={p.problema ? 'si' : 'no'}>
+            <label>
+              <input type="checkbox" checked={marcados.has(p.n) && !p.problema} disabled={!!p.problema || ocupado} onChange={() => alternar(p.n)} aria-describedby={p.problema || p.aviso ? `paso-${b.id}-${p.n}` : undefined} />
+              <span className="c-asis-paso-texto">
+                <span className="c-asis-paso-tipo">{ETIQUETA[p.tipo]}</span>
+                <span>{p.texto}{p.tipo === 'pago' && p.destino ? ` · ${nombreDestino(p.destino)}` : ''}</span>
+              </span>
+              {p.monto != null && p.tipo !== 'crear_trabajo' && <b className="m-cifra">{quetzales(p.monto)}</b>}
+            </label>
+            {(p.problema || p.aviso) && <small id={`paso-${b.id}-${p.n}`} className={p.problema ? 'c-asis-paso-problema' : 'c-asis-paso-aviso'}>{p.problema ?? (p.tipo === 'borrar_pago' ? `Motivo: ${p.aviso}` : p.aviso)}</small>}
+          </li>
+        ))}
+      </ul>
+      {bloqueo && <p className="c-asis-problema" role="status">{bloqueo}</p>}
+      {!posibles.length && <p className="c-asis-problema" role="status">No hay nada que se pueda hacer así. Respóndeme lo que falta y lo vuelvo a preparar.</p>}
       <div className="c-asis-botones">
-        <button type="button" className="m-btn m-btn-secundario m-btn-sm" onClick={() => onEstado('cancelado')} title="Descarta este registro sin guardar nada">Cancelar</button>
-        <button type="button" className="m-btn m-btn-secundario m-btn-sm" disabled={l.tipo === 'pago' && !l.cobro} onClick={() => { if (l.tipo === 'pago' && l.cobro) onCambiarPago(l.cobro, { fecha: l.fecha, monto: Math.min(l.monto, l.cobro.saldo), forma: l.forma, destino: l.destino, nota: l.nota }); else if (l.tipo === 'gasto') onCambiarGasto(valoresGasto()) }} title={cambiarTitulo}><Pencil size={14} aria-hidden /> Cambiar</button>
-        <button type="button" className="m-btn m-btn-primario m-btn-sm" disabled={!!l.problema || ocupado} onClick={() => void (l.tipo === 'pago' ? guardarPago() : guardarGasto())} title={l.problema ? `Apagado: ${l.problema}` : l.tipo === 'pago' ? `Registra el pago de ${quetzales(l.monto)} con su recibo; se puede deshacer` : `Guarda el gasto de ${quetzales(l.monto)}; se puede deshacer`}>{ocupado ? 'Guardando…' : <><Check size={14} aria-hidden /> Guardar</>}</button>
+        <button type="button" className="m-btn m-btn-secundario m-btn-sm" disabled={ocupado} onClick={() => onCambiar((x) => ({ ...x, estado: 'cancelado' }))} title="Descarta esta lista sin hacer nada">Cancelar</button>
+        {puedeCambiar && <button type="button" className="m-btn m-btn-secundario m-btn-sm" disabled={ocupado} onClick={cambiarSolo} title={solo?.tipo === 'pago' ? 'Abre «Registrar pago» con estos datos para cambiarlos o subir el comprobante' : 'Abre «Nuevo gasto» con estos datos para cambiarlos o subir la factura'}><Pencil size={14} aria-hidden /> Cambiar</button>}
+        <button type="button" className={`m-btn m-btn-sm ${borra ? 'm-btn-peligro' : 'm-btn-primario'}`} disabled={ocupado || !elegidos.length || !!bloqueo} onClick={() => void hacer()} title={!elegidos.length ? 'Apagado: marca al menos uno' : bloqueo ? `Apagado: ${bloqueo}` : `Hace los ${elegidos.length} cambios marcados; después se puede deshacer todo`}>{ocupado ? 'Haciendo…' : <><Check size={14} aria-hidden /> {elegidos.length === 1 ? 'Hacer' : `Hacer las ${elegidos.length} marcadas`}</>}</button>
       </div>
     </div>
   )

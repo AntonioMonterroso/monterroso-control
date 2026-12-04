@@ -9,7 +9,7 @@ import type { LinkPublico } from './links'
 import type { Accion, Aporte, Conciliacion, CuentaBanco, MovBanco, Recordatorio, Reparto, RepartoSocio, Sociedad, Socio, Tramite, Transmision } from './sa'
 import type { DevBitacora, DevEnlace, DevServicio, DevSupabase, DevToken } from './desarrollo'
 import { useDatos } from './datos'
-import { clientesDeWorld, pagoDeWorld, proyectoDeWorld, type ExtraCliente, type ExtraPago, type ExtraProyecto } from './puente'
+import { clientesDeWorld, negociosDeClientes, pagoDeWorld, proyectoDeWorld, type ExtraCliente, type ExtraPago, type ExtraProyecto } from './puente'
 import type { WPayment, WProject } from './world'
 import type {
   AumentoSalario, Categoria, Cliente, CobroGuardado, Contrato, Deuda, Factura, Gasto, GastoFijo, ModoImpuesto, MovimientoDeuda,
@@ -94,7 +94,7 @@ export function useModelo(): Modelo {
     const porNombre = <T extends { nombre: string }>(l: T[]) => [...l].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
     return {
       negocios,
-      clientes: clientesDeWorld(wProjects, ajustes.clientExtra, extraClientes, devId),
+      clientes: clientesDeWorld(wProjects, ajustes.clientExtra, extraClientes, devId, (k) => { const c = negociosDeClientes(ajustes.ctlClienteNegocio)[k]; return c ? negocios.find((n) => n.clave === c)?.id : undefined }),
       proyectos,
       cobros: t.ctl_cobros as unknown as CobroGuardado[],
       pagos: [...pagosWorld.map((p) => ({ ...p, destino: fd(p.destino ?? (p.forma === 'efectivo' ? 'efectivo' : null)) })), ...(t.ctl_pagos as unknown as Pago[]).map((p) => ({ ...p, origen: 'ctl' as const, forma: p.forma ?? formaDeTexto(p.cuenta), destino: fd(p.destino ?? (formaDeTexto(p.cuenta) === 'efectivo' ? 'efectivo' : null)), comprobantes: Array.isArray(p.comprobantes) ? p.comprobantes : [], anticipo_id: p.anticipo_id ?? null, registrado_por: p.registrado_por ?? null, proyecto_id: (t.ctl_cobros as unknown as CobroGuardado[]).find((c) => c.clave === p.cobro_clave)?.proyecto_id ?? null }))].sort((a, b) => b.fecha.localeCompare(a.fecha)),
