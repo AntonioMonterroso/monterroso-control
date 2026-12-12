@@ -400,6 +400,16 @@ export const PASOS: GuiaPasos[] = [
     ],
   },
   {
+    ruta: '/asistente-web',
+    pasos: [
+      { texto: 'En «Este mes» ves cuántas respuestas dio el asistente, cuánto va gastado y cuántos prospectos nuevos hay.' },
+      { texto: 'Toca «Encender» para que el chat responda en studiomonterroso.com, o «Apagar» para callarlo.', ir: '.c-cabeza-acciones' },
+      { texto: 'En la tabla de prospectos toca una fila para leer la conversación, abrir su WhatsApp y cambiar su estado.', ir: '.m-tabla-envoltura' },
+      { texto: 'En «Cómo habla el asistente» cambia el saludo, las preguntas (una por renglón), las indicaciones extra y el tope del mes, y toca «Guardar».', ir: '#aw-preguntas' },
+      { texto: 'Las reglas fijas no se quitan desde aquí: nunca da precios, nunca acuerda días ni horas y siempre pide un WhatsApp o teléfono.' },
+    ],
+  },
+  {
     ruta: '/reportes',
     pasos: [
       { texto: 'Usa las pestañas «Estado de resultados», «Flujo de caja», «Por forma y cuenta» y «Ganancia por cliente».', ir: '.c-pestanas' },

@@ -1,4 +1,4 @@
-import { Music, PenTool, Layers, Settings, ChevronDown, Banknote, ReceiptText, BarChart3, FileText, Sparkles, Building, Building2, CalendarClock, ClipboardList, Landmark, Scale, UsersRound, ChevronRight, Code2, ChevronsLeft, CreditCard, FileSignature, FolderKanban, Globe, HandCoins, LayoutDashboard, LogOut, Menu, Moon, Package, Palette, PiggyBank, Receipt, ShoppingBag, Tags, Target, Sun, Users, Wallet, X } from 'lucide-react'
+import { Music, PenTool, Layers, Settings, ChevronDown, Banknote, ReceiptText, BarChart3, FileText, Sparkles, Building, Building2, CalendarClock, ClipboardList, Landmark, Scale, UsersRound, ChevronRight, Code2, ChevronsLeft, CreditCard, FileSignature, FolderKanban, Globe, HandCoins, LayoutDashboard, LogOut, Menu, Moon, Package, Palette, PiggyBank, Receipt, ShoppingBag, Tags, Target, Sun, Users, Wallet, X, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useModelo } from '../lib/modelo'
@@ -54,6 +54,7 @@ const MENUS: Record<Modo, Grupo[]> = {
     { a: '/documentos', nombre: 'Documentos', icono: <FileText aria-hidden /> },
     { a: '/desarrollo', nombre: 'Desarrollo', icono: <Code2 aria-hidden /> },
     { a: '/precios', nombre: 'Precios y tarifas', icono: <Tags aria-hidden /> },
+    { a: '/asistente-web', nombre: 'Asistente de la página', icono: <MessageCircle aria-hidden /> },
   ]),
   musica: menuEstudio('musica', [
     { a: '/musica/clientes', nombre: 'Clientes', icono: <Users aria-hidden /> },

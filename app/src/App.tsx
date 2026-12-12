@@ -39,6 +39,7 @@ import PagosRecibidos from './pantallas/pagos/PagosRecibidos'
 import Cuentas from './pantallas/pagos/Cuentas'
 import SaldoAFavor from './pantallas/pagos/SaldoAFavor'
 import DocumentoWeb from './pantallas/web/DocumentoWeb'
+import AsistenteWeb from './pantallas/web/AsistenteWeb'
 import AplicarSolo from './pantallas/pagos/AplicarSolo'
 
 function Cargando() {
@@ -116,6 +117,7 @@ function Contenido() {
         <Route path="/presupuestos" element={<Presupuestos key="p-todos" />} />
         <Route path="/impuestos" element={<Impuestos />} />
         <Route path="/precios" element={<Precios />} />
+        <Route path="/asistente-web" element={<AsistenteWeb />} />
         <Route path="/reportes" element={<Reportes />} />
         <Route path="/negocios" element={<Negocios />} />
         <Route path="/categorias" element={<Categorias />} />
