@@ -35,7 +35,7 @@ const pantalla = (o: { marcadas?: boolean; chip?: number; menu?: boolean } = {})
   titulo: 'Lo que me deben',
   acciones,
   piezas: [
-    ...(o.menu ? [{ k: 'menu' as const, g: 'menuMas', l: [{ t: 'Agregar cobro', g: 'agregar' }, { t: 'Registrar anticipo', g: 'anticipo' }, { t: 'Recordatorios por WhatsApp', g: 'recordatorios' }] }] : []),
+    ...(o.menu ? [{ k: 'menu' as const, g: 'menuMas', l: [{ t: 'Agregar cobro', g: 'agregar' }, { t: 'Registrar anticipo', g: 'anticipo' }, { t: 'Recordatorios por WhatsApp', g: 'recordatorios' }, { t: 'Recordatorios de mensualidades', g: 'mensualidades' }] }] : []),
     kpis,
     ...(o.chip === 1 ? [] : urgente),
     chips(o.chip ?? 0),
@@ -115,6 +115,9 @@ const guia: GuiaVideo = {
         { t: '«Registrar anticipo» anota un pago adelantado: queda como saldo a favor del cliente.', en: 'anticipo' },
         { t: '«Recordatorios por WhatsApp» lista a cada cliente que debe.', en: 'recordatorios', clic: true, luego: { piezas: pantalla().piezas, hoja: { titulo: 'Recordatorios por WhatsApp', piezas: [{ k: 'tabla', g: 'deudores', cab: ['Cliente', 'Debe'], filas: [{ c: ['Panadería La Espiga', 'Q 700.00'], acc: [{ t: 'Enviar' }] }, { c: ['Taller El Pistón', 'Q 700.00'], acc: [{ t: 'Enviar' }] }] }] } } },
         { t: 'Toca «Enviar» en cada uno; se marca al abrirlo.', en: 'deudores' },
+        { t: 'Abre «Más» otra vez.', en: 'mas', clic: true, luego: { ...pantalla({ menu: true }), hoja: null } },
+        { t: '«Recordatorios de mensualidades» te avisa en el iPhone y la Mac quién no ha pagado el mes; a quien pagó por adelantado no se le cuenta.', en: 'mensualidades', clic: true, luego: { piezas: pantalla().piezas, hoja: { titulo: 'Recordatorios de mensualidades', piezas: [{ k: 'tabla', g: 'sinPagar', cab: ['Cliente', 'Falta'], filas: [{ c: ['Panadería La Espiga', 'Q 700.00'] }, { c: ['Taller El Pistón', 'Q 350.00'] }] }] } } },
+        { t: 'Toca «Activar en este equipo» y elige los días y la hora del aviso. En el iPhone primero agrega Control a la pantalla de inicio.', en: 'sinPagar' },
       ],
     },
   ],

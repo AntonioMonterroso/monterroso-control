@@ -185,7 +185,7 @@ export const PASOS: GuiaPasos[] = [
       { texto: 'Usa los chips «Por cobrar», «Vencidos», «Pagados del mes», «Saldados» y «Todos del mes»; elige cliente, proyecto, rubro o negocio y «Ver por» agrupa.', ir: '.c-herramientas' },
       { texto: 'Toca «Registrar pago»: eliges el cliente y marcas los cobros, tocas «Siguiente» y pones fecha, forma de pago, «Dónde cayó» y comprobante.', ir: 'button[title="Elige al cliente y lo que pagó; después pones la fecha, la forma, dónde cayó y el comprobante"]' },
       { texto: 'En cada fila toca «Pago» para registrar lo que pagó, o «Saldar» para dejar de cobrarlo a propósito; marca varias y toca «Marcar como pagados».' },
-      { texto: 'En «Más» tienes «Agregar cobro», «Registrar anticipo» y «Recordatorios por WhatsApp».', ir: 'button[aria-haspopup="menu"]' },
+      { texto: 'En «Más» tienes «Agregar cobro», «Registrar anticipo», «Recordatorios por WhatsApp» y «Recordatorios de mensualidades», que te avisa en el iPhone y la Mac quién no ha pagado el mes.', ir: 'button[aria-haspopup="menu"]' },
       { texto: 'La fila «Total» suma lo que se ve; al marcar varios, la barra de abajo dice cuántos y cuánto suman. En tarjetas, al pie están «Registrar pago» y «Recordar por WhatsApp».', ir: '.c-tabla-erp' },
       { texto: 'Con «Ver por» elegido, «Excel» y «PDF» bajan los cobros por grupo con el subtotal de cada grupo y el total.', ir: '.c-dim-ver' },
     ],

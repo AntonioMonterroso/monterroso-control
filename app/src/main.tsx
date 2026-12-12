@@ -6,8 +6,10 @@ import './app.css'
 import './erp.css'
 import './asistente.css'
 import { instalarCopiarMonto } from './lib/copiarMonto'
+import { registrarServiceWorker } from './lib/pwa'
 
 instalarCopiarMonto()
+registrarServiceWorker()
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 
