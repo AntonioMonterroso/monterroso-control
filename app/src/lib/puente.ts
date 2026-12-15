@@ -1,10 +1,11 @@
 import { formaDeTexto } from './pagosDestino'
 import { diasDelMes } from './fechas'
 import { partesDeForma } from './inscripcion'
+import { sucursalesDeExtra, type ExtraSucursales } from './sucursales'
 import type { Cliente, EstadoProyecto, FormaInscripcion, Pago, ParteInscripcion, Proyecto } from './tipos'
 import { cleanAll, clientKey, clientName, type AllExtra, type WNewProject, type WPayment, type WProject, type WStatus } from './world'
 
-export interface ExtraProyecto { id: string; project_id: string; inscripcion_forma: FormaInscripcion | null; partes: ParteInscripcion[]; fecha_firma: string | null; notas_tecnicas: string | null }
+export interface ExtraProyecto extends ExtraSucursales { id: string; project_id: string; inscripcion_forma: FormaInscripcion | null; partes: ParteInscripcion[]; fecha_firma: string | null; notas_tecnicas: string | null }
 export interface ExtraCliente { id: string; client_key: string; direccion: string | null; notas: string | null; activo: boolean; archivado?: boolean }
 export interface ExtraPago { id: string; payment_id: string; recibo_numero: number | null; referencia: string | null; forma?: string | null; destino?: string | null; comprobantes?: string[] | null; anticipo_id?: string | null; registrado_por?: string | null }
 
@@ -48,6 +49,7 @@ export function proyectoDeWorld(w: WProject, x?: ExtraProyecto): Proyecto {
     mes: w.month,
     sitio: w.site_url,
     world_status: w.status,
+    sucursales: sucursalesDeExtra(x),
   }
 }
 
