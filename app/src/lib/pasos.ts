@@ -49,6 +49,7 @@ export const PASOS: GuiaPasos[] = [
       { texto: 'Toca un proyecto para abrir su ficha, o el lápiz de la fila para editarlo.', ir: '.m-tabla-envoltura' },
       { texto: 'La columna «Próximo cobro» te dice cuándo toca cobrar la siguiente mensualidad.' },
       { texto: 'Si cambias la mensualidad con el lápiz, eliges «Rige desde (mes)»: los meses de antes siguen con el monto anterior y el cambio queda en su historia.' },
+      { texto: 'Si el cliente paga por sucursal, marca «Cobrar por sucursal» en el proyecto: pones cuántas son y el precio de cada una, y la inscripción y la mensualidad se calculan solas. Al sumar una sucursal, eliges desde qué mes rige: ese mes sube la mensualidad y se cobra la instalación de la sucursal nueva.' },
     ],
   },
   {

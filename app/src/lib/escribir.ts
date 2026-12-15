@@ -10,6 +10,7 @@ import { filasARenombrar, negociosDeClientes, proyectoAWorld, proyectosDelClient
 import type { FormaInscripcion, ParteInscripcion, Pago } from './tipos'
 import { cleanAll, clientKey, conClienteCreado, conInfoCambiada, type ClientInfo, type WProject } from './world'
 import { planBorrarCliente, type PlanBorrar } from './clientesBorrar'
+import { sucursalesAExtra, type Sucursales } from './sucursales'
 import type { Fila } from './almacen'
 
 export const TABLAS_CON_CLIENTE: Tabla[] = ['ctl_cobros', 'ctl_pagos', 'ctl_gastos', 'ctl_gastos_fijos', 'ctl_contratos', 'ctl_impuesto_modo', 'ctl_facturas']
@@ -73,13 +74,20 @@ export function useEscribir() {
       return nuevo
     },
 
-    async guardarProyecto(id: string | null, datos: DatosProyecto, extra: { inscripcion_forma: FormaInscripcion | null; partes: ParteInscripcion[]; fecha_firma: string | null }) {
+    async guardarProyecto(id: string | null, datos: DatosProyecto, extra: { inscripcion_forma: FormaInscripcion | null; partes: ParteInscripcion[]; fecha_firma: string | null; sucursales?: Sucursales | null }) {
       const previo = id ? m.wProjects.find((p) => p.id === id) ?? null : null
       const fila = proyectoAWorld(datos, previo, hoyISO().slice(0, 7))
       const w = (await d.guardar('projects', id, fila as Record<string, unknown>)) as unknown as WProject
       const ex = m.extraProyectos.find((e) => e.project_id === w.id)
-      const datosExtra = { inscripcion_forma: datos.inscripcion_total > 0 ? extra.inscripcion_forma : null, partes: datos.inscripcion_total > 0 ? extra.partes.map((p, i) => ({ ...p, id: p.id ?? crypto.randomUUID(), orden: i + 1, fecha: p.momento === 'fecha' ? p.fecha : null })) : [], fecha_firma: extra.fecha_firma }
-      await d.guardar('ctl_proyecto_extra', ex?.id ?? null, ex ? datosExtra : { project_id: w.id, ...datosExtra })
+      const datosExtra: Record<string, unknown> = { inscripcion_forma: datos.inscripcion_total > 0 ? extra.inscripcion_forma : null, partes: datos.inscripcion_total > 0 ? extra.partes.map((p, i) => ({ ...p, id: p.id ?? crypto.randomUUID(), orden: i + 1, fecha: p.momento === 'fecha' ? p.fecha : null })) : [], fecha_firma: extra.fecha_firma }
+      // Las columnas de sucursales solo se mandan si el trabajo cobra o cobraba por sucursal: así un trabajo normal se guarda igual aunque el SQL nuevo aún no esté corrido.
+      if (extra.sucursales !== undefined && (extra.sucursales || (ex?.sucursales ?? null) != null)) Object.assign(datosExtra, sucursalesAExtra(extra.sucursales))
+      try {
+        await d.guardar('ctl_proyecto_extra', ex?.id ?? null, ex ? datosExtra : { project_id: w.id, ...datosExtra })
+      } catch (e) {
+        if ('sucursales' in datosExtra && e instanceof Error && /sucursal/i.test(e.message)) throw new Error('Los montos se guardaron, pero para cobrar por sucursal falta correr el SQL 20261215000100_ctl_proyecto_sucursales.sql en Supabase.')
+        throw e
+      }
       return w
     },
 
