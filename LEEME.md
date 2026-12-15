@@ -31,3 +31,11 @@ Cuando entras por primera vez con tu cuenta, la app crea sola:
 - los tres negocios;
 - las categorías base;
 - la plantilla de contrato.
+
+## App en el iPhone y la Mac, con recordatorios de mensualidades
+
+Control se instala como app (Safari › Compartir › Agregar a inicio en el iPhone; Archivo › Agregar al Dock en la Mac) y avisa los días que elijas quién no ha pagado la mensualidad del mes. Para encenderlo, una sola vez:
+
+1. Correr `supabase/migrations/20261212000100_ctl_push.sql`.
+2. Seguir `supabase/functions/recordar-mensualidades/LEEME.md` (llaves, subir la función y programarla con `supabase/programar-recordatorios.sql`).
+3. En cada equipo: Lo que me deben › Más › «Recordatorios de mensualidades» › «Activar en este equipo».

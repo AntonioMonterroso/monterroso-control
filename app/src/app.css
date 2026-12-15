@@ -443,3 +443,22 @@ button.c-ruta-negocio:focus-visible { outline: 2px solid var(--neg); outline-off
 .c-rn-tareas .m-seccion-titulo, .c-dos > section > .m-seccion-titulo { margin: 0 0 var(--e-3); }
 .c-rn-tareas .m-seccion-titulo { margin: 0; }
 @container (max-width: 520px) { .c-rn-kpi { padding: var(--e-3) var(--e-4); } .c-rn-kpi .c-rn-cambio { font-size: 11px; } .c-rn-kpi small { overflow-wrap: anywhere; } }
+
+/* Recordatorios de mensualidades */
+.c-rec-bloque { display: grid; gap: var(--e-3); padding-bottom: var(--e-4); margin-bottom: var(--e-4); border-bottom: 1px solid var(--hairline); }
+.c-rec-bloque:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.c-rec-bloque h3 { margin: 0; }
+.c-rec-bloque p { margin: 0; }
+.c-rec-ok { display: inline-flex; align-items: center; gap: var(--e-2); font-weight: 600; }
+.c-rec-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+.c-rec-dia { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; border: 1px solid var(--hairline); border-radius: var(--radio-sm); font-size: var(--t-sm); cursor: pointer; user-select: none; font-variant-numeric: tabular-nums; }
+.c-rec-dia input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.c-rec-dia.activo { background: var(--primary); border-color: var(--primary); color: var(--sobre-primary); font-weight: 600; }
+.c-rec-dia:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--foco); }
+.c-rec-dia:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+.c-rec-dia:nth-child(31) { grid-column: span 2; }
+.c-rec-hora { max-width: 220px; }
+.c-pasos-instalar { margin: 0; padding-left: 1.3em; display: grid; gap: var(--e-2); }
+.c-pasos-instalar svg { vertical-align: -2px; }
+.c-rec-instalar summary { cursor: pointer; font-size: var(--t-sm); color: var(--text-muted); }
+.c-rec-instalar[open] summary { margin-bottom: var(--e-2); }

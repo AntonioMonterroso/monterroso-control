@@ -7,6 +7,8 @@ import { useAvisosDev, useCobros, useHoy } from '../lib/usos'
 import { quetzales } from '../lib/dinero'
 import { nombreMes } from '../lib/fechas'
 import { notificar } from '../lib/notificar'
+import { ponerInsignia } from '../lib/pwa'
+import { useRevisionMensualidades } from './Recordatorios'
 import { guardarTemaEnUsuario, temaApi, traerTemaDelUsuario } from '../lib/tema'
 import Temas from './Temas'
 import Asistente from './Asistente'
@@ -216,6 +218,9 @@ export default function Marco({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [abierto])
+
+  const sinPagar = useRevisionMensualidades().pendientes.length
+  useEffect(() => { ponerInsignia(sinPagar) }, [sinPagar])
 
   const avisosRef = useRef(avisosDev)
   avisosRef.current = avisosDev

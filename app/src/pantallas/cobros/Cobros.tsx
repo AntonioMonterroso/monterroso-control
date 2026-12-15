@@ -21,6 +21,7 @@ import { useCobros, useHoy, usePeriodo } from '../../lib/usos'
 import { imprimirRecibo } from './documentos'
 import { VentanaAnticipo } from '../pagos/Anticipos'
 import MenuMas from '../../componentes/MenuMas'
+import Recordatorios from '../../componentes/Recordatorios'
 import RegistrarPago from '../pagos/RegistrarPago'
 import { VentanaEditarExtra, VentanaExtra, VentanaPago, VentanaRecordatorios, VentanaSaldar } from './Ventanas'
 import { useQuitar } from '../../lib/quitar'
@@ -80,6 +81,7 @@ export default function Cobros({ negocioClave }: { negocioClave?: ClaveEstudio }
   const [saldar, setSaldar] = useState<Cobro | null>(null)
   const [extra, setExtra] = useState(false)
   const [avisos, setAvisos] = useState(false)
+  const [verRecordatorios, setVerRecordatorios] = useState(false)
   const [editarExtra, setEditarExtra] = useState<Cobro | null>(null)
   const quitarExtra = useQuitar()
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
@@ -181,6 +183,7 @@ export default function Cobros({ negocioClave }: { negocioClave?: ClaveEstudio }
             { texto: 'Agregar cobro', titulo: 'Agrega un cobro: único, servicio, mensualidad adicional u otro', hacer: () => setExtra(true) },
             { texto: 'Registrar anticipo', titulo: 'Registra un pago adelantado que queda como saldo a favor del cliente', hacer: () => setAnticipo(true) },
             { texto: 'Recordatorios por WhatsApp', titulo: 'Manda el estado de cuenta por WhatsApp a cada cliente que debe', hacer: () => setAvisos(true) },
+            { texto: 'Recordatorios de mensualidades', titulo: 'Notificaciones en el iPhone y la Mac con los clientes que no han pagado la mensualidad del mes', hacer: () => setVerRecordatorios(true) },
           ]} />
           <RegistrarPago />
         </div>
@@ -303,6 +306,7 @@ export default function Cobros({ negocioClave }: { negocioClave?: ClaveEstudio }
       <VentanaAnticipo abierta={anticipo} anticipo={null} onCerrar={() => setAnticipo(false)} />
       <VentanaExtra abierta={extra} onCerrar={() => setExtra(false)} />
       <VentanaRecordatorios abierta={avisos} cobros={todos} onCerrar={() => setAvisos(false)} />
+      <Recordatorios abierta={verRecordatorios} onCerrar={() => setVerRecordatorios(false)} />
     </>
   )
 }
