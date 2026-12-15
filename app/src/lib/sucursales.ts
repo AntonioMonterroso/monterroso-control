@@ -1,4 +1,5 @@
 import { aCentavos, deCentavos, leerMonto, quetzales } from './dinero'
+import type { ParteInscripcion } from './tipos'
 
 export interface Sucursales {
   cantidad: number
@@ -80,4 +81,22 @@ export function motivoSucursales(antes: Sucursales | null | undefined, ahora: Su
   if (antes && aCentavos(antes.mensualidad) !== aCentavos(ahora.mensualidad)) return `La mensualidad por sucursal pasa de ${quetzales(antes.mensualidad)} a ${quetzales(ahora.mensualidad)}.`
   if (!antes) return `Cobra por sucursal: ${unaOVarias(ahora.cantidad)} × ${quetzales(ahora.mensualidad)}.`
   return null
+}
+
+/**
+ * Al sumar sucursales a un trabajo que ya cobra por sucursal, la instalación de lo ya instalado no cambia:
+ * se agrega una parte de inscripción por cada sucursal nueva, con su fecha.
+ * Los pagos de inscripción llenan las partes en orden, así lo ya pagado sigue cubriendo las primeras.
+ * Devuelve null si no hay sucursales nuevas (o el trabajo no cobraba por sucursal).
+ */
+export function partesAlSumar(actuales: ParteInscripcion[], antes: Sucursales | null | undefined, ahora: Sucursales, fecha: string): ParteInscripcion[] | null {
+  if (!antes || ahora.cantidad <= antes.cantidad) return null
+  const nuevas: ParteInscripcion[] = []
+  if (ahora.instalacion > 0) {
+    for (let n = antes.cantidad + 1; n <= ahora.cantidad; n++) {
+      const nombre = ahora.nombres[n - 1]
+      nuevas.push({ orden: 0, concepto: (nombre ? `Instalación sucursal ${nombre}` : `Instalación sucursal ${n}`).slice(0, 120), momento: 'fecha', fecha, monto: ahora.instalacion })
+    }
+  }
+  return [...actuales, ...nuevas].map((p, i) => ({ ...p, orden: i + 1 }))
 }

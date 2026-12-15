@@ -9,7 +9,7 @@ import { leerMonto, quetzales } from '../lib/dinero'
 import { hoyISO } from '../lib/fechas'
 import { FORMAS, partesDeForma, problemasInscripcion, sumaPartes } from '../lib/inscripcion'
 import { mensualidadEn, problemasMensualidad } from '../lib/mensualidad'
-import { formDeSucursales, leerSucursales, motivoSucursales, problemasSucursales, totalesSucursales, unaOVarias, type SucursalesForm } from '../lib/sucursales'
+import { formDeSucursales, leerSucursales, motivoSucursales, partesAlSumar, problemasSucursales, totalesSucursales, unaOVarias, type SucursalesForm } from '../lib/sucursales'
 import { useDatos } from '../lib/datos'
 import { useSesion } from '../lib/sesion'
 import Historia from '../componentes/Historia'
@@ -84,18 +84,34 @@ export default function FormProyecto({ abierta, proyecto, clienteFijo, onCerrar 
     if (n != null && forma && forma !== 'personalizada') setPartes(partesDeForma(n, forma).map(aForm))
     if (n === 0) setPartes([])
   }
-  const aplicarSucursales = (f: SucursalesForm) => {
+  const aplicarSucursales = (f: SucursalesForm, mes = desde) => {
     const s = leerSucursales(f)
     if (!s) return
     const t = totalesSucursales(s)
-    cambiarTotal(t.inscripcion ? t.inscripcion.toFixed(2) : '')
     setV((x) => ({ ...x, mensualidad: t.mensualidad ? t.mensualidad.toFixed(2) : '' }))
+    const antes = proyecto?.sucursales
+    if (proyecto && antes) {
+      // Ya cobraba por sucursal: lo instalado no cambia y cada sucursal nueva suma su instalación con fecha del mes en que rige.
+      const crecen = partesAlSumar(proyecto.partes, antes, s, `${mes}-01`)
+      const lista = crecen ?? proyecto.partes
+      setForma(crecen && crecen.length > proyecto.partes.length ? 'personalizada' : proyecto.inscripcion_forma)
+      setPartes(lista.map(aForm))
+      const suma = sumaPartes(lista)
+      setV((x) => ({ ...x, inscripcion: suma ? suma.toFixed(2) : '' }))
+      return
+    }
+    cambiarTotal(t.inscripcion ? t.inscripcion.toFixed(2) : '')
   }
   const cambiarSuc = (k: keyof SucursalesForm, val: string) => {
     const f = { ...suc, [k]: val }
     setSuc(f)
-    if (k !== 'nombres') aplicarSucursales(f)
+    if (k !== 'nombres' || proyecto?.sucursales) aplicarSucursales(f)
   }
+  const cambiarDesde = (mes: string) => {
+    setDesde(mes)
+    if (porSuc && proyecto?.sucursales) aplicarSucursales(suc, mes)
+  }
+  const nuevasSuc = porSuc && proyecto?.sucursales && sucNum ? Math.max(0, sucNum.cantidad - proyecto.sucursales.cantidad) : 0
   const alternarSuc = (si: boolean) => {
     setPorSuc(si)
     if (!si) return
@@ -205,7 +221,7 @@ export default function FormProyecto({ abierta, proyecto, clienteFijo, onCerrar 
               <div className="m-campo">
                 <label htmlFor="pr-suc-n">Número de sucursales</label>
                 <input id="pr-suc-n" type="number" min={1} max={200} step={1} className="m-entrada m-num" value={suc.cantidad} onChange={(e) => cambiarSuc('cantidad', e.target.value)} />
-                {proyecto?.sucursales && suc.cantidad && Number(suc.cantidad) !== proyecto.sucursales.cantidad && <span className="m-ayuda">Antes eran {unaOVarias(proyecto.sucursales.cantidad)}. Abajo eliges desde qué mes rige la nueva mensualidad.</span>}
+                {proyecto?.sucursales && suc.cantidad && Number(suc.cantidad) !== proyecto.sucursales.cantidad && <span className="m-ayuda">Antes eran {unaOVarias(proyecto.sucursales.cantidad)}. Abajo eliges desde qué mes rige la nueva mensualidad{nuevasSuc > 0 && (sucNum?.instalacion ?? 0) > 0 ? '; la instalación de cada sucursal nueva se cobra ese mes' : ''}.</span>}
               </div>
               <div className="m-campo">
                 <label htmlFor="pr-suc-i">Instalación por sucursal</label>
@@ -219,7 +235,9 @@ export default function FormProyecto({ abierta, proyecto, clienteFijo, onCerrar 
                 <label htmlFor="pr-suc-nom">Nombres de las sucursales <span className="c-opcional">(opcional, una por renglón)</span></label>
                 <textarea id="pr-suc-nom" className="m-entrada" rows={3} maxLength={6000} value={suc.nombres} onChange={(e) => cambiarSuc('nombres', e.target.value)} />
               </div>
-              {sucNum && <p className="c-nota c-ancho">{unaOVarias(sucNum.cantidad)}: inscripción {quetzales(totalesSucursales(sucNum).inscripcion)} y mensualidad {quetzales(totalesSucursales(sucNum).mensualidad)}.</p>}
+              {sucNum && (nuevasSuc > 0 && sucNum.instalacion > 0
+                ? <p className="c-nota c-ancho">{nuevasSuc === 1 ? 'Sucursal nueva' : `${nuevasSuc} sucursales nuevas`}: se suma {quetzales(sucNum.instalacion * nuevasSuc)} de instalación como otra parte de la inscripción, y la mensualidad pasa a {quetzales(totalesSucursales(sucNum).mensualidad)}.</p>
+                : <p className="c-nota c-ancho">{unaOVarias(sucNum.cantidad)}: inscripción {quetzales(totalesSucursales(sucNum).inscripcion)} y mensualidad {quetzales(totalesSucursales(sucNum).mensualidad)}.</p>)}
             </div>
           )}
         </fieldset>
@@ -296,7 +314,7 @@ export default function FormProyecto({ abierta, proyecto, clienteFijo, onCerrar 
               <>
                 <div className="m-campo">
                   <label htmlFor="pr-desde">Rige desde (mes)</label>
-                  <input id="pr-desde" type="month" className="m-entrada" value={desde} onChange={(e) => setDesde(e.target.value)} />
+                  <input id="pr-desde" type="month" className="m-entrada" value={desde} onChange={(e) => cambiarDesde(e.target.value)} />
                   <span className="m-ayuda">Los meses antes siguen con {quetzales(proyecto ? mensualidadEn(proyecto, desde) : 0)}.</span>
                 </div>
                 <div className="m-campo">

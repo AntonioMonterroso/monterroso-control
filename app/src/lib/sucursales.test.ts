@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { proyectoDeWorld, type ExtraProyecto } from './puente'
-import { detalleSucursales, leerSucursales, motivoSucursales, nombresDeTexto, problemasSucursales, sucursalesAExtra, sucursalesDeExtra, totalesSucursales } from './sucursales'
+import { detalleSucursales, leerSucursales, motivoSucursales, nombresDeTexto, partesAlSumar, problemasSucursales, sucursalesAExtra, sucursalesDeExtra, totalesSucursales } from './sucursales'
 import type { WProject } from './world'
 
 describe('sucursales', () => {
@@ -59,5 +59,29 @@ describe('sucursales', () => {
     expect(p.inscripcion_total).toBe(1500)
     expect(p.sucursales).toEqual({ cantidad: 2, instalacion: 750, mensualidad: 250, nombres: [] })
     expect(proyectoDeWorld(w).sucursales).toBeNull()
+  })
+})
+
+describe('sucursal nueva', () => {
+  const dos = { cantidad: 2, instalacion: 750, mensualidad: 250, nombres: ['Bella Aurora', 'Santander'] }
+  const pagada = [{ id: 'a', orden: 1, concepto: 'Inscripción', momento: 'firma' as const, fecha: null, monto: 1500 }]
+
+  it('agrega la instalación de la sucursal nueva como otra parte con su fecha', () => {
+    const r = partesAlSumar(pagada, dos, { ...dos, cantidad: 3, nombres: [...dos.nombres, 'San Felipe'] }, '2027-03-01')
+    expect(r).toEqual([
+      { id: 'a', orden: 1, concepto: 'Inscripción', momento: 'firma', fecha: null, monto: 1500 },
+      { orden: 2, concepto: 'Instalación sucursal San Felipe', momento: 'fecha', fecha: '2027-03-01', monto: 750 },
+    ])
+  })
+
+  it('sin nombre usa el número de la sucursal', () => {
+    const r = partesAlSumar(pagada, dos, { ...dos, cantidad: 4 }, '2027-03-01')
+    expect(r?.map((p) => p.concepto)).toEqual(['Inscripción', 'Instalación sucursal 3', 'Instalación sucursal 4'])
+  })
+
+  it('no toca la inscripción si no hay sucursales nuevas', () => {
+    expect(partesAlSumar(pagada, dos, dos, '2027-03-01')).toBeNull()
+    expect(partesAlSumar(pagada, dos, { ...dos, cantidad: 1 }, '2027-03-01')).toBeNull()
+    expect(partesAlSumar(pagada, null, { ...dos, cantidad: 3 }, '2027-03-01')).toBeNull()
   })
 })
