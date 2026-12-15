@@ -11,6 +11,7 @@ import { aCentavos, deCentavos, quetzales } from '../lib/dinero'
 import { fechaCorta } from '../lib/fechas'
 import { textoMomento } from '../lib/inscripcion'
 import { proximoCobro } from '../lib/mensualidad'
+import { detalleSucursales } from '../lib/sucursales'
 import { useModelo } from '../lib/modelo'
 import { useAvisosDev, useCobros, useHoy } from '../lib/usos'
 import { EstadoCobro } from './cobros/Cobros'
@@ -35,6 +36,7 @@ export default function ProyectoFicha() {
   const pendiente = deCentavos(propios.filter((x) => x.estado === 'por_cobrar' || x.estado === 'vencido').reduce((s, x) => s + aCentavos(x.saldo), 0))
   const costo = deCentavos(m.gastos.filter((g) => g.proyecto_id === p.id).reduce((s, g) => s + aCentavos(g.monto), 0))
   const prox = proximoCobro(p, hoy)
+  const detalle = detalleSucursales(p.sucursales, p.inscripcion_total, p.mensualidad)
   const fp = { proyectoId: p.id }
   const nAv = avisos.filter((a) => a.proyecto_id === p.id).length
   return (
@@ -51,8 +53,8 @@ export default function ProyectoFicha() {
       {vista === 'resumen' ? (
         <>
           <div className="erp-kpis">
-            <div className="erp-kpi"><span className="m-etiqueta">Inscripción</span><b>{quetzales(p.inscripcion_total)}</b><small>{p.partes.map((x) => textoMomento(x).toLowerCase()).join(' · ') || 'sin inscripción'}</small></div>
-            <div className="erp-kpi"><span className="m-etiqueta">Mensualidad</span><b>{quetzales(p.mensualidad)}</b><small>{prox ? `próximo cobro ${fechaCorta(prox)}` : 'sin cobro próximo'}</small></div>
+            <div className="erp-kpi"><span className="m-etiqueta">Inscripción</span><b>{quetzales(p.inscripcion_total)}</b><small>{[detalle.inscripcion, p.partes.map((x) => textoMomento(x).toLowerCase()).join(' · ') || 'sin inscripción'].filter(Boolean).join(' · ')}</small></div>
+            <div className="erp-kpi"><span className="m-etiqueta">Mensualidad</span><b>{quetzales(p.mensualidad)}</b><small>{[detalle.mensualidad, prox ? `próximo cobro ${fechaCorta(prox)}` : 'sin cobro próximo'].filter(Boolean).join(' · ')}</small></div>
             <div className="erp-kpi"><span className="m-etiqueta">Ha pagado</span><b>{quetzales(pagado)}</b><small>falta {quetzales(pendiente)}</small></div>
             <div className="erp-kpi"><span className="m-etiqueta">Costo</span><b>{quetzales(costo)}</b><small>gastos del proyecto</small></div>
           </div>

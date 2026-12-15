@@ -22,6 +22,7 @@ Hay que correrlo una sola vez, en este orden, en el SQL Editor del Supabase de M
 8. `supabase/migrations/20261119000800_ctl_f8_reportes_mundo.sql` (solo lee `fin_transactions` de Monterroso World, por las áreas que marques como Empresa)
 9. `supabase/migrations/20261119000900_ctl_desarrollo.sql` (Supabase, tokens sin su valor, dominios y servicios, enlaces y bitácora)
 10. `supabase/migrations/20261119001000_ctl_tienda_pagos.sql` (pagos de Hogar Canela ligados a sus pedidos)
+11. `supabase/migrations/20261215000100_ctl_proyecto_sucursales.sql` (cobro por sucursal: número de sucursales, instalación y mensualidad de cada una; córrelo antes de publicar ese cambio)
 
 Los clientes y proyectos de Dev Studio son los mismos de Monterroso World: Control lee y escribe `projects`, `payments` y `settings.data.clientExtra` con la misma forma que World. Lo que World no tiene va en las tablas `ctl_*` ligadas por el id del trabajo o la llave del cliente.
 

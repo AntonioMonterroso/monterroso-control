@@ -9,6 +9,7 @@ import Tabla from '../componentes/Tabla'
 import { quetzales } from '../lib/dinero'
 import { fechaCorta } from '../lib/fechas'
 import { proximoCobro } from '../lib/mensualidad'
+import { unaOVarias } from '../lib/sucursales'
 import { useModelo } from '../lib/modelo'
 import { useHoy } from '../lib/usos'
 import { ESTADOS, type EstadoProyecto, type Proyecto } from '../lib/tipos'
@@ -31,7 +32,7 @@ export function TablaProyectos({ proyectos, conCliente, onEditar, buscador = tru
         { titulo: 'Proyecto', principal: true, valor: (p) => <><Link to={`/proyectos/${p.id}`} className="c-enlace" onClick={(e) => e.stopPropagation()}>{p.nombre}</Link>{conCliente && <small><Link to={`/clientes/${encodeURIComponent(p.cliente_id ?? "")}`} className="c-enlace" onClick={(e) => e.stopPropagation()}>{nombre(p.cliente_id)}</Link></small>}</> },
         { titulo: 'Estado', valor: (p) => <Estado valor={p.estado} /> },
         { titulo: 'Inscripción', num: true, valor: (p) => (p.inscripcion_total ? <>{quetzales(p.inscripcion_total)}<small>{p.partes.length > 1 ? `${p.partes.length} partes` : p.partes.length === 1 ? '1 pago' : ''}</small></> : <span className="m-vacia">Sin inscripción</span>) },
-        { titulo: 'Mensualidad', num: true, valor: (p) => (p.mensualidad ? <>{quetzales(p.mensualidad)}<small>día {p.dia_cobro}</small></> : <span className="m-vacia">Sin mensualidad</span>) },
+        { titulo: 'Mensualidad', num: true, valor: (p) => (p.mensualidad ? <>{quetzales(p.mensualidad)}<small>{p.sucursales ? `${unaOVarias(p.sucursales.cantidad)} · ` : ''}día {p.dia_cobro}</small></> : <span className="m-vacia">Sin mensualidad</span>) },
         { titulo: 'Próximo cobro', valor: (p) => { const f = proximoCobro(p, hoy); return f ? fechaCorta(f) : <span className="m-vacia">—</span> } },
       ]}
       acciones={(p) => <button type="button" className="m-icono-btn" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`} title="Editar el proyecto"><Pencil aria-hidden /></button>}

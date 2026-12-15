@@ -62,6 +62,7 @@ export interface Proyecto {
   sitio?: string | null
   world_status?: string
   cambiosMensualidad?: import('./historial').Cambio[]
+  sucursales?: import('./sucursales').Sucursales | null
 }
 
 export type NuevoCliente = Omit<Cliente, 'id' | 'creado'>

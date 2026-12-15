@@ -26,6 +26,7 @@ const NUMERICOS = new Set([
   'capital_autorizado', 'capital_suscrito', 'valor_nominal', 'pagado', 'utilidad', 'isr_sociedad', 'reserva', 'repartido', 'isr_dividendos_tasa', 'bruto', 'isr', 'neto', 'porcentaje', 'saldo_banco',
   'monto', 'inscripcion_total', 'mensualidad', 'costo', 'precio', 'envio', 'comision', 'otros', 'precio_venta', 'costo_producto',
   'bruto', 'descuentos', 'total', 'cuota', 'limite', 'saldo_inicial', 'inscripcion', 'cantidad', 'envio_estimado', 'monto_ajustado', 'costo',
+  'sucursal_instalacion', 'sucursal_mensualidad',
 ])
 
 function normalizar(f: Record<string, unknown>): Fila {
