@@ -52,7 +52,7 @@ export default function Impuestos() {
     { k: 'serie', etiqueta: 'Serie', tipo: 'texto', max: 40 },
     { k: 'numero', etiqueta: 'Número', tipo: 'texto', requerido: true, max: 40 },
     { k: 'nombre', etiqueta: tipoF === 'emitida' ? 'Nombre del cliente' : 'Nombre del proveedor', tipo: 'texto', requerido: true, max: 200, ancho: true },
-    { k: 'nit', etiqueta: 'NIT', tipo: 'texto', max: 30 },
+    { k: 'nit', etiqueta: 'NIT', principal: true, tipo: 'texto', max: 30 },
     { k: 'total', etiqueta: 'Total de la factura', tipo: 'monto', requerido: true },
     ...(tipoF === 'emitida' ? [
       { k: 'cliente_id', etiqueta: 'Cliente', tipo: 'select', opciones: opcClientes(m) } as Campo,
@@ -60,7 +60,7 @@ export default function Impuestos() {
     ] : [
       { k: 'gasto_id', etiqueta: 'Gasto al que corresponde', tipo: 'select', opciones: m.gastos.slice(0, 200).map((g) => ({ valor: g.id, nombre: `${fechaCorta(g.fecha)} · ${g.descripcion} · ${quetzales(g.monto)}` })) } as Campo,
     ]),
-    { k: 'archivo', etiqueta: 'PDF o foto de la factura', tipo: 'archivo', ancho: true },
+    { k: 'archivo', etiqueta: 'PDF o foto de la factura', principal: true, tipo: 'archivo', ancho: true },
     { k: 'anulada', etiqueta: 'Anulada', tipo: 'casilla' },
   ]
 

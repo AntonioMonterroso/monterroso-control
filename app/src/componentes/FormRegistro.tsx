@@ -1,4 +1,4 @@
-import { Paperclip } from 'lucide-react'
+import { ChevronDown, Paperclip } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useDatos } from '../lib/datos'
 import { leerMonto } from '../lib/dinero'
@@ -22,6 +22,13 @@ export interface Campo {
   visible?: (v: Valores) => boolean
   limpiar?: (v: string) => { valor: string; aviso: string | null }
   secreto?: boolean
+  principal?: boolean
+}
+
+export function camposExtra(campos: Campo[], inicial: Record<string, unknown>): string[] {
+  if (!campos.some((c) => c.requerido)) return []
+  const l = campos.filter((c, i) => i > 0 && !c.requerido && !c.principal && !c.visible && c.tipo !== 'casilla' && (inicial[c.k] == null || inicial[c.k] === '')).map((c) => c.k)
+  return l.length < 3 ? [] : l
 }
 
 const aTexto = (v: unknown) => (v == null ? '' : typeof v === 'boolean' ? (v ? '1' : '') : String(v))
@@ -61,12 +68,16 @@ export default function FormRegistro({ abierta, titulo, subtitulo, campos, inici
   const [archivos, setArchivos] = useState<Record<string, File | null>>({})
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
+  const [extras, setExtras] = useState<string[]>([])
+  const [masDatos, setMasDatos] = useState(false)
   const [avisosCampo, setAvisosCampo] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!abierta) return
     setAvisosCampo({})
     setV(Object.fromEntries(campos.map((c) => [c.k, c.tipo === 'monto' && inicial[c.k] != null && inicial[c.k] !== '' && Number.isFinite(Number(inicial[c.k])) ? Number(inicial[c.k]).toFixed(2) : aTexto(inicial[c.k])])))
+    setExtras(camposExtra(campos, inicial))
+    try { setMasDatos(localStorage.getItem(`mc_mas_datos:${titulo}`) === '1') } catch { setMasDatos(false) }
     setArchivos({}); setError(''); setOcupado(false)
   }, [abierta])
 
@@ -95,6 +106,15 @@ export default function FormRegistro({ abierta, titulo, subtitulo, campos, inici
   }
 
   const id = (k: string) => `fr-${k}`
+  const deExtra = visibles.filter((c) => extras.includes(c.k))
+  const verExtra = masDatos || malos.some((c) => extras.includes(c.k))
+  const enOrden = [...visibles.filter((c) => !extras.includes(c.k)), ...deExtra]
+  const alternarExtra = () => { const n = !verExtra; setMasDatos(n); try { localStorage.setItem(`mc_mas_datos:${titulo}`, n ? '1' : '0') } catch { void 0 } }
+  const botonExtra = deExtra.length > 0 && (
+    <button key="mas-datos" type="button" className="c-mas-datos c-ancho" aria-expanded={verExtra} onClick={alternarExtra} title={verExtra ? 'Esconde los datos opcionales; lo que escribiste se guarda igual' : 'Muestra los datos opcionales de este formulario'}>
+      <ChevronDown aria-hidden /><span><b>{verExtra ? 'Menos datos' : 'Más datos'}</b><small>{deExtra.map((c) => c.etiqueta).join(' · ')}</small></span>
+    </button>
+  )
   return (
     <Ventana
       abierta={abierta}
@@ -109,7 +129,9 @@ export default function FormRegistro({ abierta, titulo, subtitulo, campos, inici
       }
     >
       <form id={idForm} className="c-form" onSubmit={guardar}>
-        {visibles.map((c, i) => {
+        {enOrden.flatMap((c, i) => {
+          const antes = c.k === deExtra[0]?.k ? [botonExtra] : []
+          if (extras.includes(c.k) && !verExtra) return antes
           const val = v[c.k] ?? ''
           const set = (x: string) => {
             if (c.limpiar) {
@@ -119,10 +141,10 @@ export default function FormRegistro({ abierta, titulo, subtitulo, campos, inici
             }
             setV((y) => ({ ...y, [c.k]: x }))
           }
-          if (c.tipo === 'casilla') return (
-            <label key={c.k} className="c-casilla c-ancho"><input type="checkbox" checked={val === '1'} onChange={(e) => set(e.target.checked ? '1' : '')} />{c.etiqueta}{c.ayuda && <span className="m-ayuda">{c.ayuda}</span>}</label>
-          )
-          return (
+          if (c.tipo === 'casilla') return [
+            <label key={c.k} className="c-casilla c-ancho"><input type="checkbox" checked={val === '1'} onChange={(e) => set(e.target.checked ? '1' : '')} />{c.etiqueta}{c.ayuda && <span className="m-ayuda">{c.ayuda}</span>}</label>,
+          ]
+          return [...antes, (
             <div key={c.k} className={`m-campo${c.ancho || c.tipo === 'area' ? ' c-ancho' : ''}`}>
               <label htmlFor={id(c.k)}>{c.etiqueta}{c.requerido ? '' : <span className="c-opcional"> (opcional)</span>}</label>
               {c.tipo === 'select' ? (
@@ -155,7 +177,7 @@ export default function FormRegistro({ abierta, titulo, subtitulo, campos, inici
               {c.ayuda && <span className="m-ayuda">{c.ayuda}</span>}
               {avisosCampo[c.k] && <span className="c-nota" role="alert">{avisosCampo[c.k]}</span>}
             </div>
-          )
+          )]
         })}
         {problema && <p className="c-nota c-ancho">{problema}</p>}
         {error && <p className="c-error c-ancho" role="alert">{error}</p>}

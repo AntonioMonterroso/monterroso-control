@@ -1,5 +1,6 @@
 import type { ClaveEstudio } from '../../lib/estudio'
 import { X } from 'lucide-react'
+import Filtros from '../../componentes/Filtros'
 import MenuMas from '../../componentes/MenuMas'
 import RegistrarPago from './RegistrarPago'
 import { useMemo, useState } from 'react'
@@ -102,7 +103,7 @@ export default function PagosRecibidos({ negocioClave }: { negocioClave?: ClaveE
         </div>
       </div>
 
-      <div className="c-filtros-dim">
+      <Filtros activos={Object.values(f).filter(Boolean).length}>
         {!simple && <label className="c-dim"><span>Cliente</span><SelectBuscable id="pr-f-cli" valor={f.cliente} onCambio={(v) => poner('cliente', v)} vacio="Todos" opciones={m.clientes.map((c) => ({ valor: c.id, nombre: c.nombre }))} /></label>}
         {!simple && <label className="c-dim"><span>Proyecto</span><SelectBuscable id="pr-f-pro" valor={f.proyecto} onCambio={(v) => poner('proyecto', v)} vacio="Todos" opciones={m.proyectos.filter((p) => !f.cliente || p.cliente_id === f.cliente).map((p) => ({ valor: p.id, nombre: p.nombre }))} /></label>}
         {!negocioClave && <label className="c-dim"><span>Negocio</span><SelectBuscable id="pr-f-neg" valor={f.negocio} onCambio={(v) => poner('negocio', v)} vacio="Todos" opciones={m.negocios.map((x) => ({ valor: x.id, nombre: x.nombre }))} /></label>}
@@ -110,7 +111,7 @@ export default function PagosRecibidos({ negocioClave }: { negocioClave?: ClaveE
         <label className="c-dim"><span>Dónde cayó</span><SelectBuscable id="pr-f-dest" valor={f.destino} onCambio={(v) => poner('destino', v)} vacio="Todas" opciones={[{ valor: 'personal', nombre: 'Cuentas personales (todas)' }, { valor: 'sa', nombre: 'Cuentas de la S.A. (todas)' }, ...destinos, { valor: 'sin', nombre: 'Sin indicar' }]} /></label>
         <label className="c-dim"><span>Comprobante</span><SelectBuscable id="pr-f-comp" valor={f.comprobante} onCambio={(v) => poner('comprobante', v)} vacio="Con o sin" opciones={[{ valor: 'si', nombre: 'Con comprobante' }, { valor: 'no', nombre: 'Sin comprobante' }]} /></label>
         <label className="c-casilla c-dim-casilla"><input type="checkbox" checked={f.sa} onChange={(e) => poner('sa', e.target.checked)} /> Pendiente de pasar a la S.A.</label>
-      </div>
+      </Filtros>
       {activos > 0 && (
         <p className="c-suma-filtro">
           <span>{lista.length} {lista.length === 1 ? 'pago' : 'pagos'} · <b>{quetzales(suma)}</b></span>

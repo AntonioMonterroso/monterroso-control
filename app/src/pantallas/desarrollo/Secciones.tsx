@@ -81,7 +81,7 @@ export function SeccionSupabase({ f }: { f: Filtro }) {
     { k: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 120 },
     { k: 'plan', etiqueta: 'Plan', tipo: 'select', requerido: true, opciones: [{ valor: 'gratis', nombre: 'Gratis (se pausa a los 7 días)' }, { valor: 'pro', nombre: 'Pro' }] },
     { k: 'ref', etiqueta: 'Referencia o URL del proyecto', tipo: 'texto', requerido: true, max: 200, ancho: true, ayuda: 'Por ejemplo abcdxyz o https://abcdxyz.supabase.co' },
-    { k: 'proyecto_id', etiqueta: 'Proyecto', tipo: 'select', opciones: opcProyectos },
+    { k: 'proyecto_id', etiqueta: 'Proyecto', principal: true, tipo: 'select', opciones: opcProyectos },
     { k: 'ultimo_uso', etiqueta: 'Último uso', tipo: 'fecha' },
     { k: 'anon_key', etiqueta: 'Llave pública (anon o publishable)', tipo: 'texto', max: 1000, ancho: true, secreto: true, limpiar: revisarLlavePublica, ayuda: 'Es pública por diseño. Nunca pongas la service_role ni un token sbp_: no se guardan.' },
   ]
@@ -159,11 +159,11 @@ export function SeccionTokens({ f }: { f: Filtro }) {
   const campos: Campo[] = [
     { k: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 120 },
     { k: 'tipo', etiqueta: 'Tipo', tipo: 'select', requerido: true, opciones: TIPOS_TOKEN },
-    { k: 'ultimos4', etiqueta: 'Últimos 4 caracteres', tipo: 'texto', max: 200, secreto: true, limpiar: soloUltimos4, ayuda: 'El valor del token nunca se guarda.' },
-    { k: 'proyecto_id', etiqueta: 'Proyecto', tipo: 'select', opciones: opcProyectos, ayuda: 'Vacío = general.' },
+    { k: 'ultimos4', etiqueta: 'Últimos 4 caracteres', principal: true, tipo: 'texto', max: 200, secreto: true, limpiar: soloUltimos4, ayuda: 'El valor del token nunca se guarda.' },
+    { k: 'proyecto_id', etiqueta: 'Proyecto', principal: true, tipo: 'select', opciones: opcProyectos, ayuda: 'Vacío = general.' },
     { k: 'donde', etiqueta: 'Dónde se usa', tipo: 'texto', max: 300, ancho: true },
     { k: 'creado_el', etiqueta: 'Creado el', tipo: 'fecha' },
-    { k: 'vence', etiqueta: 'Vence', tipo: 'fecha' },
+    { k: 'vence', etiqueta: 'Vence', principal: true, tipo: 'fecha' },
     { k: 'revocar_el', etiqueta: 'Revocar el', tipo: 'fecha' },
   ]
   const revocar = async (x: DevToken) => {
@@ -244,8 +244,8 @@ export function SeccionServicios({ f }: { f: Filtro }) {
     { k: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 200, ayuda: 'Por ejemplo misitio.com o Hosting de la página.' },
     { k: 'tipo', etiqueta: 'Tipo', tipo: 'select', requerido: true, opciones: TIPOS_SERVICIO },
     { k: 'proveedor', etiqueta: 'Proveedor', tipo: 'texto', max: 120 },
-    { k: 'proyecto_id', etiqueta: 'Proyecto', tipo: 'select', opciones: opcProyectos },
-    { k: 'renovacion', etiqueta: 'Próxima renovación', tipo: 'fecha' },
+    { k: 'proyecto_id', etiqueta: 'Proyecto', principal: true, tipo: 'select', opciones: opcProyectos },
+    { k: 'renovacion', etiqueta: 'Próxima renovación', principal: true, tipo: 'fecha' },
     { k: 'periodo', etiqueta: 'Se renueva', tipo: 'select', requerido: true, opciones: [{ valor: 'mensual', nombre: 'Cada mes' }, { valor: 'anual', nombre: 'Cada año' }, { valor: 'unico', nombre: 'Una sola vez' }] },
     { k: 'costo', etiqueta: 'Costo', tipo: 'monto', requerido: true },
     { k: 'paga', etiqueta: 'Lo paga', tipo: 'select', requerido: true, opciones: [{ valor: 'yo', nombre: 'Yo (es gasto)' }, { valor: 'cliente', nombre: 'El cliente (se le cobra)' }] },
@@ -347,7 +347,7 @@ export function SeccionEnlaces({ f }: { f: Filtro }) {
           { k: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 120 },
           { k: 'tipo', etiqueta: 'Tipo', tipo: 'select', requerido: true, opciones: TIPOS_ENLACE },
           { k: 'url', etiqueta: 'Dirección', tipo: 'texto', requerido: true, max: 500, ancho: true },
-          { k: 'proyecto_id', etiqueta: 'Proyecto', tipo: 'select', opciones: opcProyectos },
+          { k: 'proyecto_id', etiqueta: 'Proyecto', principal: true, tipo: 'select', opciones: opcProyectos },
         ]}
         inicial={e ? (e as unknown as Record<string, unknown>) : { tipo: 'repo', proyecto_id: f.proyectoId }}
         validar={(v) => (v.url && !/^https?:\/\/\S+\.\S+/.test(v.url.trim()) ? 'La dirección debe empezar con https://' : null)}

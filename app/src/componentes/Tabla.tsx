@@ -1,13 +1,14 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, FileDown, Printer } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, FileDown, Printer, SlidersHorizontal } from 'lucide-react'
 import { exportCSV, exportHtml, type TablaExportable } from '../lib/exportarTabla'
 import { imprimir } from '../lib/imprimir'
-import { Children, cloneElement, Fragment, isValidElement, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import Buscador, { coincide } from './Buscador'
 import MenuFila, { type ItemMenu } from './MenuFila'
 import { useLocation } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { sumasPorColumna } from '../lib/totales'
 import { quetzales } from '../lib/dinero'
+import { ESTADOS } from '../lib/tipos'
 
 export interface Columna<T> {
   titulo: string
@@ -32,7 +33,7 @@ export function textoDe(n: ReactNode): string {
     const p = n.props as { children?: ReactNode; nombre?: unknown; c?: { estado?: string }; valor?: unknown }
     if (p.children != null) return textoDe(p.children)
     if (typeof p.nombre === 'string') return p.nombre
-    if (typeof p.valor === 'string') return p.valor
+    if (typeof p.valor === 'string') return ESTADOS.find((e) => e.valor === p.valor)?.nombre ?? p.valor
     if (p.c?.estado) return ({ pagado: 'Pagado', por_cobrar: 'Por cobrar', vencido: 'Vencido', saldado: 'Saldado' } as Record<string, string>)[p.c.estado] ?? p.c.estado
   }
   return ''
@@ -104,6 +105,7 @@ export default function Tabla<T>({ titulo, nota, columnas, filas, clave, vacio, 
   const [densidad, setDensidadEstado] = useState<'comoda' | 'compacta'>(() => { try { return localStorage.getItem(llaveDensidad) === 'compacta' ? 'compacta' : 'comoda' } catch { return 'comoda' } })
   const setDensidad = (d: 'comoda' | 'compacta') => { setDensidadEstado(d); try { localStorage.setItem(llaveDensidad, d) } catch { void 0 } }
   const [q, setQ] = useState('')
+  const [opciones, setOpciones] = useState(false)
   const conBuscador = buscador && filas.length > 10
   const vistas = useMemo(() => {
     let l = conBuscador && q.trim() ? filas.filter((f) => coincide(q, ...cols.map((c) => textoDe(c.valor(f))))) : filas
@@ -138,6 +140,19 @@ export default function Tabla<T>({ titulo, nota, columnas, filas, clave, vacio, 
     Children.toArray((pie.props as { children?: ReactNode }).children).forEach((c) => { if (!isValidElement(c)) return; const pr = c.props as { colSpan?: number; children?: ReactNode }; r.push(textoDe(pr.children).replace(/\s+/g, " ").trim()); for (let k = 1; k < (pr.colSpan ?? 1); k++) r.push('') })
     return r.slice(0, cols.length)
   }
+  const pieAjustado = (): ReactNode => {
+    if (!isValidElement(pie) || pie.type !== 'tr') return pie
+    let desde = 0
+    const celdas = Children.toArray((pie.props as { children?: ReactNode }).children).flatMap((c, k): ReactNode[] => {
+      if (!isValidElement(c)) return [c]
+      const n = (c.props as { colSpan?: number }).colSpan ?? 1
+      const bajas = cols.slice(desde, desde + n).filter((x) => x.baja).length
+      desde += n
+      if (n === 1 || !bajas || bajas === n) return [c]
+      return [cloneElement(c as ReactElement<{ colSpan?: number }>, { colSpan: n - bajas }), <td key={`baja-${k}`} className="c-baja" colSpan={bajas} />]
+    })
+    return cloneElement(pie as ReactElement<{ children?: ReactNode }>, {}, [...(marcar ? [<td key="marca" className="c-marca" />] : []), ...celdas])
+  }
   const puedeExportar = exportar !== false && filas.length > 0 && (conTotal || !!pie)
   const nombreExport = () => (typeof exportar === 'string' ? exportar : typeof titulo === 'string' ? titulo : (document.querySelector('.m-contenido h1')?.textContent ?? 'Tabla').trim())
   const datosExport = (): TablaExportable => ({ titulo: nombreExport(), cab: cols.map((c) => c.titulo), secciones: [{ filas: vistas.map((f) => cols.map((c) => (c.texto ? c.texto(f) : textoDe(c.valor(f))).replace(/\s+/g, ' ').trim())), pie: pieTextos() }] })
@@ -151,10 +166,13 @@ export default function Tabla<T>({ titulo, nota, columnas, filas, clave, vacio, 
   return (
     <div className="m-tabla-envoltura c-tabla-adapta c-tabla-erp" data-densidad={densidad}>
       {(titulo || nota || conBuscador || (marcar && !marcarExterno) || puedeExportar) && (
-        <div className="m-tabla-titulo">
+        <div className="m-tabla-titulo" data-opciones={opciones ? 'si' : 'no'}>
           {titulo && <b>{titulo}</b>}
           {nota && <span className="c-tabla-nota">{nota}</span>}
           {[...constantes].map(([t, v]) => <span key={t} className="m-estado bloqueado c-chip-constante" title={`Todas las filas que se ven tienen el mismo ${t.toLowerCase()}; por eso no se repite en cada fila`}>{t}: {v}</span>)}
+          {(puedeExportar || vistas.length > 1) && (
+            <button type="button" className="m-btn m-btn-secundario m-btn-sm c-tabla-opciones" aria-expanded={opciones} onClick={() => setOpciones(!opciones)} title={opciones ? 'Esconde las opciones de esta lista' : 'Muestra cómo ordenar, juntar, marcar o sacar esta lista a Excel o PDF'}><SlidersHorizontal size={16} aria-hidden /> Opciones</button>
+          )}
           {marcar && !marcarExterno && marcables.length > 1 && (
             <span className="c-tabla-masa">
               <button type="button" className="m-btn m-btn-secundario m-btn-sm" onClick={() => marcar.cambiar(marcables, !todasMarcadas)} title={todasMarcadas ? 'Quita la marca de todas las filas que se ven' : filtrando ? 'Marca solo las filas que quedan con la búsqueda' : 'Marca todas las filas de la tabla'}>
@@ -237,7 +255,7 @@ export default function Tabla<T>({ titulo, nota, columnas, filas, clave, vacio, 
             </tr>
           </tfoot>
         )}
-        {pie && filas.length > 0 && <tfoot>{marcar && isValidElement(pie) && pie.type === 'tr' ? cloneElement(pie as React.ReactElement<{ children?: ReactNode }>, {}, [<td key="marca" className="c-marca" />, ...Children.toArray((pie.props as { children?: ReactNode }).children)]) : pie}</tfoot>}
+        {pie && filas.length > 0 && <tfoot>{pieAjustado()}</tfoot>}
       </table>
       {resumen && vistas.length > 0 && <div className="c-tabla-resumen">{resumen(vistas)}</div>}
       {elegidasPropias.length > 0 && (

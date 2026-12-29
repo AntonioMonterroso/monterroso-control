@@ -1,3 +1,4 @@
+import Filtros from '../componentes/Filtros'
 import Pasos from '../componentes/Pasos'
 import { FileDown, FileSpreadsheet } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -91,10 +92,10 @@ export default function Reportes() {
 
       {vista === 'dinero' && (
         <>
-          <div className="c-filtros-dim">
+          <Filtros activos={[fForma, fDestino].filter(Boolean).length}>
             <label className="c-dim"><span>Forma de pago</span><select className="m-entrada" value={fForma} onChange={(e) => setFForma(e.target.value)}><option value="">Todas</option>{FORMAS.map((f) => <option key={f.valor} value={f.valor}>{f.nombre}</option>)}<option value="sin">Sin indicar</option></select></label>
             <label className="c-dim"><span>Dónde cayó</span><select className="m-entrada" value={fDestino} onChange={(e) => setFDestino(e.target.value)}><option value="">Todas</option>{[...new Set(todasEntradas.map((e) => e.destino).filter(Boolean))].map((d) => <option key={d!} value={d!}>{n.destino(d)}</option>)}<option value="sin">Sin indicar</option></select></label>
-          </div>
+          </Filtros>
           <div className="c-dos">
             <Tabla exportar={false} titulo="Por forma de pago" filas={porForma} clave={(x) => x.c || 'sin'} vacio="No entró dinero con estos filtros."
               columnas={[{ titulo: 'Forma', principal: true, valor: (x) => (x.c ? nombreForma(x.c) : 'Sin indicar') }, { titulo: 'Monto', num: true, valor: (x) => quetzales(x.v), orden: (x) => x.v }]}

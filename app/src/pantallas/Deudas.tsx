@@ -51,11 +51,11 @@ export default function Deudas() {
       </div>
       <p className="m-texto-suave c-intro">Cada pago entra como gasto del negocio y de la categoría que elijas, así cuenta en el presupuesto del mes.</p>
       <div className="erp-kpis">
-        <div className="erp-kpi peligro"><span className="m-etiqueta">Debes en total</span><b>{quetzales(totalSaldo)}</b><small>{m.deudas.filter((x) => x.activo).length} deudas activas</small></div>
+        <div className="erp-kpi peligro"><span className="m-etiqueta">Debes en total</span><b>{quetzales(totalSaldo)}</b><small>{m.deudas.filter((x) => x.activo).length} {m.deudas.filter((x) => x.activo).length === 1 ? 'deuda activa' : 'deudas activas'}</small></div>
         <div className="erp-kpi aviso"><span className="m-etiqueta">Cuotas del mes</span><b>{quetzales(cuotaMes)}</b><small>sin contar la tarjeta</small></div>
       </div>
       <Tabla
-        titulo={`${m.deudas.length} deudas`}
+        titulo={`${m.deudas.length} ${m.deudas.length === 1 ? 'deuda' : 'deudas'}`}
         filas={m.deudas}
         marcable={(x) => movsDe(x.id).length === 0}
         quitarVarias={(l) => q.pedir('ctl_deudas', l, `Se quitan ${l.length} deudas sin movimientos.`)}

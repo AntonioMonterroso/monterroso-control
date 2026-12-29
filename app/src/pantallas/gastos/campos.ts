@@ -14,14 +14,14 @@ export function camposGasto(m: Modelo, incluirCat?: string): Campo[] {
     { k: 'descripcion', etiqueta: 'Descripción', tipo: 'texto', requerido: true, max: 300, ancho: true },
     { k: 'negocio_id', etiqueta: 'Negocio', tipo: 'select', requerido: true, opciones: opcNegocios(m) },
     { k: 'categoria_id', etiqueta: 'Categoría', tipo: 'select', requerido: true, opciones: opcCategorias(m, 'gasto', incluirCat) },
-    { k: 'cliente_id', etiqueta: 'Gasto de un cliente', tipo: 'select', opciones: opcClientes(m), ayuda: 'Si lo pagaste por un cliente, cuenta en su costo.' },
-    { k: 'cuenta', etiqueta: 'Forma de pago', tipo: 'select', opciones: CUENTAS.map((c) => ({ valor: c, nombre: c })) },
-    { k: 'destino', etiqueta: 'De dónde salió el dinero', tipo: 'select', opciones: opcionesDestino(m.cuentas, m.bancos.map((b) => ({ id: b.id, banco: b.banco, numero: b.numero, nombre: b.nombre, activo: b.activo })), null, m.cuentasWorld), ayuda: 'Cuenta personal, caja de efectivo, cuenta de la S.A. u otro.' },
+    { k: 'cliente_id', etiqueta: 'Gasto de un cliente', principal: true, tipo: 'select', opciones: opcClientes(m), ayuda: 'Si lo pagaste por un cliente, cuenta en su costo.' },
+    { k: 'cuenta', etiqueta: 'Forma de pago', principal: true, tipo: 'select', opciones: CUENTAS.map((c) => ({ valor: c, nombre: c })) },
+    { k: 'destino', etiqueta: 'De dónde salió el dinero', principal: true, tipo: 'select', opciones: opcionesDestino(m.cuentas, m.bancos.map((b) => ({ id: b.id, banco: b.banco, numero: b.numero, nombre: b.nombre, activo: b.activo })), null, m.cuentasWorld), ayuda: 'Cuenta personal, caja de efectivo, cuenta de la S.A. u otro.' },
     { k: 'proveedor', etiqueta: 'Proveedor', tipo: 'texto', max: 200 },
     { k: 'proveedor_nit', etiqueta: 'NIT del proveedor', tipo: 'texto', max: 30 },
     { k: 'factura_serie', etiqueta: 'Serie de la factura', tipo: 'texto', max: 40 },
     { k: 'factura_numero', etiqueta: 'Número de la factura', tipo: 'texto', max: 40 },
-    { k: 'archivo', etiqueta: 'Factura o comprobante', tipo: 'archivo', ancho: true },
+    { k: 'archivo', etiqueta: 'Factura o comprobante', principal: true, tipo: 'archivo', ancho: true },
   ]
 }
 

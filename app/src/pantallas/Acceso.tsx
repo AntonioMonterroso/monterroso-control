@@ -40,9 +40,7 @@ export default function Acceso() {
 
   return (
     <div className="m-acceso c-acceso">
-      <div className="m-acceso-marca" aria-hidden="true">
-        <span className="c-acceso-linea">Dev Studio · Hogar Canela · Salario</span>
-      </div>
+      <div className="m-acceso-marca" aria-hidden="true" />
       <div className="m-acceso-forma">
         <form className="m-tarjeta c-acceso-tarjeta" onSubmit={enviar} noValidate>
           <LogoStudio className="c-acceso-logo" />

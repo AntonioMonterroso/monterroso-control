@@ -4,7 +4,7 @@ const pantalla = (): Escena => ({
   etiqueta: 'Ajustes',
   titulo: 'Negocios',
   piezas: [
-    { k: 'texto', t: 'Los tres negocios vienen listos. Puedes cambiarles el nombre o apagar uno que no uses; lo registrado se conserva.' },
+    { k: 'texto', t: 'Tus negocios ya vienen listos. Puedes cambiarles el nombre o apagar uno que no uses; lo registrado se conserva.' },
     { k: 'tabla', g: 'tabla', cab: ['Negocio', 'Clientes', 'Estado'], filas: [
       { c: ['Monterroso Dev Studio', '2', 'Activo'], acc: [{ t: 'Editar', g: 'lapiz1' }] },
       { c: ['Hogar Canela', '0', 'Activo'], acc: [{ t: 'Editar' }] },
