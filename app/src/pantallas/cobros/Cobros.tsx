@@ -1,5 +1,6 @@
 import type { ClaveEstudio } from '../../lib/estudio'
 import { porcentaje } from '../../lib/totales'
+import Filtros from '../../componentes/Filtros'
 import Pasos from '../../componentes/Pasos'
 import SelectBuscable from '../../componentes/SelectBuscable'
 import { CheckCheck, ChevronDown, FileDown, FolderKanban, HandCoins, MessageCircle, Printer, User, X } from 'lucide-react'
@@ -211,7 +212,7 @@ export default function Cobros({ negocioClave }: { negocioClave?: ClaveEstudio }
 
       {(
         <>
-          <div className="c-filtros-dim">
+          <Filtros activos={Object.values(dims).filter(Boolean).length + (verPor === 'nada' ? 0 : 1)}>
             {(['cliente', 'proyecto', 'rubro', 'negocio'] as Dim[]).filter((d) => !fijo || d !== 'negocio').map((d) => (
               <label key={d} className="c-dim">
                 <span>{nombreDim[d]}</span>
@@ -228,7 +229,7 @@ export default function Cobros({ negocioClave }: { negocioClave?: ClaveEstudio }
                 <option value="negocio">Negocio</option>
               </select>
             </label>
-          </div>
+          </Filtros>
           {elegidos.length > 0 ? (
             <div className="c-barra-masa" role="region" aria-label="Marcadas">
               <span><b>{elegidos.length}</b> {elegidos.length === 1 ? 'marcado' : 'marcados'} · {quetzales(totalMarcado)}</span>

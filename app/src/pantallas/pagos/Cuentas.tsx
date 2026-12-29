@@ -2,7 +2,8 @@ import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react'
 import MenuMas from '../../componentes/MenuMas'
 import SelectBuscable from '../../componentes/SelectBuscable'
 import { leerMonto } from '../../lib/dinero'
-import { saldoDe, type Traspaso } from '../../lib/saldos'
+import { lugaresDinero } from '../../lib/lugares'
+import type { Traspaso } from '../../lib/saldos'
 import { useOpcionesDestino } from '../cobros/Ventanas'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -132,13 +133,7 @@ export default function Cuentas() {
   const pendientes = pendientesSA(m)
   const c = editar && typeof editar !== 'string' ? editar : null
   const tipoNuevo = c?.tipo ?? (editar === 'efectivo' ? 'efectivo' : 'banco')
-  const dinero = entradas.filter(entraDinero).map((e) => ({ destino: e.destino, monto: e.monto, fecha: e.fecha }))
-  const salidas = [...m.gastos.map((g) => ({ destino: g.destino ?? null, monto: g.monto, fecha: g.fecha })), ...m.traslados.map((t) => ({ destino: t.de_destino, monto: t.monto, fecha: t.fecha }))]
-  const lugares = [
-    ...m.cuentas.map((x) => ({ d: `${x.tipo === 'efectivo' ? 'e' : 'p'}:${x.id}`, cuenta: x as CuentaPersonal | null, inicial: x.saldo_inicial ?? 0 })),
-    ...m.cuentasWorld.map((w) => ({ d: `w:${w.id}`, cuenta: null, inicial: 0 })),
-  ].map((x) => ({ ...x, s: saldoDe(x.d, x.inicial, dinero, salidas, m.traspasos, hoy) }))
-  const deAntonio = lugares.reduce((t, x) => t + Math.round(x.s.saldo * 100), 0) / 100
+  const { dinero, lugares, total: deAntonio } = lugaresDinero(m, entradas, hoy)
   const entroMes = dinero.filter((x) => x.fecha.slice(0, 7) === periodo).reduce((t, x) => t + Math.round(x.monto * 100), 0) / 100
   const quitarTraslado = async (t: Traslado) => {
     const movs = tablas.ctl_banco_movimientos.filter((x) => x.origen === 'traslado' && x.origen_id === t.id)

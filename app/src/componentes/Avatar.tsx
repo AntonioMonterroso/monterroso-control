@@ -1,4 +1,4 @@
-const COLORES = ['#1d4ed8', '#047857', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#9d174d', '#3730a3', '#0f766e']
+const COLORES = ['#a8321a', '#2f5d46', '#7a5a1e', '#4b4742', '#8a3a4c', '#5c6130', '#6d4630', '#36584f', '#93491c', '#5a5148']
 
 export function iniciales(n: string): string {
   const w = n.split(/\s+/).filter((x) => x.length > 2 && !['del', 'las', 'los'].includes(x.toLowerCase()))

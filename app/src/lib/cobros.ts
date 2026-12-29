@@ -87,6 +87,14 @@ export function totalSaldo(cobros: Cobro[]): number {
   return deCentavos(pendientes(cobros).reduce((s, c) => s + aCentavos(c.saldo), 0))
 }
 
+export function faltaHasta(cobros: Cobro[], tienda: number, hasta: string): number {
+  return deCentavos(aCentavos(totalSaldo(cobros.filter((c) => !c.vence || c.vence <= hasta))) + aCentavos(tienda))
+}
+
+export function cobraPrimero(cobros: Cobro[], hasta: string, cuantos: number): Cobro[] {
+  return pendientes(cobros).filter((c) => c.saldo > 0 && (!c.vence || c.vence <= hasta)).slice(0, cuantos)
+}
+
 export function siguienteRecibo(pagos: Pago[]): number {
   return pagos.reduce((m, p) => Math.max(m, p.recibo_numero ?? 0), 0) + 1
 }

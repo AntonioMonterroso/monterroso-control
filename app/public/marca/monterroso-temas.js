@@ -1,5 +1,7 @@
 (function () {
   const TEMAS = {
+    "ciudad": {"nombre":"Ciudad · Oscuro","primary":"#ff8262","primaryDark":"#f06a48","primaryDeeper":"#0b0a0a","accent":"#c9c4bb","bg":"#121110","bg2":"#1d1b1a","bg3":"#2a2726","card":"#1d1b1a","border":"#3b3734","text":"#f4f1ec","textMuted":"#b9b4ac","modo":"oscuro"},
+    "ciudadClaro": {"nombre":"Ciudad · Claro","primary":"#ac2810","primaryDark":"#8f1f0b","primaryDeeper":"#0b0a0a","accent":"#6b675f","bg":"#dfdfdc","bg2":"#fafaf8","bg3":"#ebebe8","card":"#fafaf8","border":"#cbcac5","text":"#1a1918","textMuted":"#514f4b","modo":"claro"},
     "vinoClaro": {"nombre":"Vino Monterroso · Claro","primary":"#7a2e3b","primaryDark":"#5c2130","primaryDeeper":"#3e121c","accent":"#a07a3f","bg":"#f7f2ea","bg2":"#fffdf9","bg3":"#efe7da","card":"#fffdf9","border":"#e2d6c4","text":"#2a1a1d","textMuted":"#6b5558","modo":"claro"},
     "vino": {"nombre":"Vino Monterroso · Oscuro","primary":"#7a2e3b","primaryDark":"#5c2130","primaryDeeper":"#3e121c","accent":"#c9a66b","bg":"#170f12","bg2":"#1d1418","bg3":"#26191e","card":"#1d1418","border":"#3d232a","text":"#f4ebe2","textMuted":"#b39a96","modo":"oscuro"},
     "dorado": {"nombre":"Dorado Formal","primary":"#d4a53f","primaryDark":"#b8862f","primaryDeeper":"#8a6524","accent":"#e8c76f","bg":"#111925","bg2":"#1a2433","bg3":"#23303f","card":"#1a2433","border":"#33445a","text":"#f2f4f6","textMuted":"#9aa7b8","modo":"oscuro"},
@@ -40,6 +42,7 @@
     "arena": {"nombre":"Arena","primary":"#a9885c","primaryDark":"#8d7049","primaryDeeper":"#5f4a30","accent":"#d4bd97","bg":"#f7f2e9","bg2":"#ffffff","bg3":"#efe6d3","card":"#ffffff","border":"#ddceb0","text":"#332818","textMuted":"#8a7757","modo":"claro"}
   };
   const PARES = {
+    ciudad: { oscuro: 'ciudad', claro: 'ciudadClaro' },
     vino: { oscuro: 'vino', claro: 'vinoClaro' }, dorado: { oscuro: 'dorado', claro: 'marfil' }, azulrey: { oscuro: 'azulrey', claro: 'plataclaro' },
     rosa: { oscuro: 'rosa', claro: 'pastel' }, esmeralda: { oscuro: 'esmeralda', claro: 'menta' }, naranja: { oscuro: 'naranja', claro: 'durazno' },
     violeta: { oscuro: 'violeta', claro: 'lila' }, carbon: { oscuro: 'carbon', claro: 'grismate' }, chocolate: { oscuro: 'chocolate', claro: 'cafe' },
@@ -50,7 +53,7 @@
   const COLORES = Object.keys(TEMAS).filter(k => !DE_PAR[k]);
   const nombreBase = k => TEMAS[k].nombre.replace(/\s*·\s*(Claro|Oscuro)$/i, '');
   const CLAVE_GUARDADA = 'monterroso.tema', CLAVE_MODO = 'monterroso.modo';
-  const POR_DEFECTO = 'azulcielo';
+  const POR_DEFECTO = 'ciudad';
   const leerDe = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardarEn = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {  } };
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -97,7 +100,7 @@
   function estadosDe(v, color) {
     const base = ESTADOS[v.modo], out = {}, [hp, sp] = aHsl(v.primary), fondo = v.modo === 'claro' ? v.bg : v.bg2;
     Object.keys(base).forEach(k => { let c = base[k];
-      if (color !== 'vino') { let [h, s2, l] = aHsl(c);
+      if (color !== 'vino' && color !== 'ciudad') { let [h, s2, l] = aHsl(c);
         const d = distTono(h, hp); if (sp > 0.22 && d < 26) { const lado = (((h - hp) % 360) + 360) % 360 < 180 ? 1 : -1, nh = h + lado * Math.min(20, 30 - d);
           if (!Object.keys(base).some(o => o !== k && distTono(nh, aHsl(base[o])[0]) < 24)) h = nh; }
         c = deHsl(h, Math.min(1, s2 * 1.08), l); }
@@ -105,7 +108,7 @@
     return out;
   }
   const GRUPOS = [
-    ['Clásicos', ['vino', 'dorado', 'azulrey', 'azulmarino', 'pizarra', 'carbon', 'chocolate', 'mostaza', 'teal', 'petroleo']],
+    ['Clásicos', ['ciudad', 'vino', 'dorado', 'azulrey', 'azulmarino', 'pizarra', 'carbon', 'chocolate', 'mostaza', 'teal', 'petroleo']],
     ['Suaves', ['rosa', 'esmeralda', 'naranja', 'violeta', 'azulcielo', 'amarillosol', 'olivini', 'terracota', 'grafito', 'medianoche']],
     ['Vivos', ['cyberpunk', 'lava', 'limon', 'aqua', 'negropuro']]
   ];
@@ -200,6 +203,7 @@
   window.MonterrosoTema = { TEMAS, COLORES, GRUPOS, VARS, LETRAS, version, aplicar, alternarModo, vistaPrevia, letra, letraActual: () => letraPref, contraste,
     actual: () => document.documentElement.dataset.tema, modo: () => pref, efectivo: () => document.documentElement.dataset.modo };
   letraPref = LETRAS[leerDe('monterroso.letra')] ? leerDe('monterroso.letra') : 'normal'; document.documentElement.dataset.letra = letraPref;
-  const guardado = leerDe(CLAVE_GUARDADA) || POR_DEFECTO, modoGuardado = leerDe(CLAVE_MODO);
+  const anterior = leerDe(CLAVE_GUARDADA), guardado = !anterior || (anterior === 'azulcielo' && leerDe('monterroso.diseno') !== '2') ? POR_DEFECTO : anterior, modoGuardado = leerDe(CLAVE_MODO);
+  guardarEn('monterroso.diseno', '2');
   aplicar(guardado, modoGuardado || undefined);
 })();

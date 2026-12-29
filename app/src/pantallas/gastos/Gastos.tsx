@@ -4,7 +4,6 @@ import Pasos from '../../componentes/Pasos'
 import { CalendarCheck, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAvisar } from '../../componentes/Avisos'
 import Buscador, { coincide } from '../../componentes/Buscador'
 import { useQuitar } from '../../lib/quitar'
 import FormRegistro from '../../componentes/FormRegistro'
@@ -14,7 +13,8 @@ import SelectorMes from '../../componentes/SelectorMes'
 import Tabla from '../../componentes/Tabla'
 import { useDatos } from '../../lib/datos'
 import { aCentavos, deCentavos, quetzales } from '../../lib/dinero'
-import { aISO, diasDelMes, fechaCorta, partes } from '../../lib/fechas'
+import { fechaCorta } from '../../lib/fechas'
+import { useRegistrarFijo } from '../../lib/registrarFijo'
 import { fijosPendientes, periodoDe } from '../../lib/finanzas'
 import { useModelo } from '../../lib/modelo'
 import { useHoy, usePeriodo } from '../../lib/usos'
@@ -26,8 +26,7 @@ type Vista = 'gastos' | 'fijos' | 'clientes'
 
 export default function Gastos({ negocioClave }: { negocioClave?: ClaveEstudio | 'canela' | 'salario' } = {}) {
   const m = useModelo()
-  const { guardar, insertar } = useDatos()
-  const avisar = useAvisar()
+  const { guardar } = useDatos()
   const hoy = useHoy()
   const [periodo, setPeriodo] = usePeriodo()
   const [vista, setVista] = useState<Vista>('gastos')
@@ -47,13 +46,8 @@ export default function Gastos({ negocioClave }: { negocioClave?: ClaveEstudio |
   const pendientesFijos = fijosPendientes(fijosNeg, m.gastos, periodo)
   const dev = fijo ?? m.negocios.find((n) => n.clave === 'dev')
 
-  const registrarFijo = async (f: GastoFijo) => {
-    const [a, mes] = partes(`${periodo}-01`)
-    try {
-      await insertar('ctl_gastos', [{ fecha: aISO(a, mes, Math.min(f.dia, diasDelMes(a, mes))), negocio_id: f.negocio_id, categoria_id: f.categoria_id, cliente_id: f.cliente_id, descripcion: f.nombre, monto: f.monto, gasto_fijo_id: f.id, periodo }])
-      avisar(`${f.nombre} registrado en el mes.`)
-    } catch (e) { avisar(e instanceof Error ? e.message : 'No se pudo registrar.', 'error') }
-  }
+  const registrar = useRegistrarFijo()
+  const registrarFijo = (f: GastoFijo) => registrar(f, periodo)
 
   const g = editar && editar !== 'nuevo' ? editar : null
   const fj = editarFijo && editarFijo !== 'nuevo' ? editarFijo : null

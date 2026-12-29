@@ -84,7 +84,7 @@ export default function TramitesSA() {
         campos={[
           { k: 'nombre', etiqueta: 'Paso', tipo: 'texto', requerido: true, max: 200, ancho: true },
           { k: 'estado', etiqueta: 'Estado', tipo: 'select', requerido: true, opciones: Object.entries(ESTADOS).map(([valor, [nombre]]) => ({ valor, nombre })) },
-          { k: 'fecha', etiqueta: 'Fecha', tipo: 'fecha' },
+          { k: 'fecha', etiqueta: 'Fecha', principal: true, tipo: 'fecha' },
           { k: 'costo', etiqueta: 'Costo', tipo: 'monto', requerido: true },
           { k: 'responsable', etiqueta: 'Responsable', tipo: 'texto', max: 120 },
           { k: 'orden', etiqueta: 'Orden', tipo: 'numero', min: 0, max: 999 },

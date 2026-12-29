@@ -14,7 +14,7 @@ export default function Negocios() {
   return (
     <>
       <div className="c-cabeza"><div><span className="m-etiqueta">Ajustes</span><h1 className="erp-titulo">Negocios</h1><Pasos /></div></div>
-      <p className="m-texto-suave c-intro">Los tres negocios vienen listos. Puedes cambiarles el nombre o apagar uno que no uses; lo registrado se conserva.</p>
+      <p className="m-texto-suave c-intro">Tus negocios ya vienen listos. Puedes cambiarles el nombre o apagar uno que no uses; lo registrado se conserva.</p>
       <Tabla
         filas={negocios}
         clave={(n) => n.id}
